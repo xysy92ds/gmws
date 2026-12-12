@@ -16,3 +16,4 @@ downloads/
 # Local environment
 .env
 .cache/
+dist/

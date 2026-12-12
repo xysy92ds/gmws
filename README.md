@@ -14,6 +14,18 @@
                               项目文件（手机存储）＋ 运行中的游戏
 ```
 
+## 两种使用形式
+
+**① Godot 插件（给编辑器）**
+- 源码：`device/mcp-addon/addons/gmws_mcp/`（5 文件，GDScript）
+- 分发 zip：`bash bin/build-addon-zip.sh` → `dist/gmws_mcp-0.1.0.zip`（解压进工程根即可）
+- 一键安装：`bin/gmws-install.sh <工程目录>`（复制+启用+开日志，幂等）
+
+**② AI Skill（给 Agent）**
+- 技能包：`skill/gmws/SKILL.md`（附 `reference.md`），遵循 dsh-go/agent 技能格式
+- 安装到本机：`cp -r skill/gmws ~/.dsh/skills/gmws`（之后任意会话可 `skill gmws` 加载）
+- 装上后 Agent 会自动知道：怎么自检（`bin/gmws-status.sh`）、怎么一行式调用（`ci/gmws_call.py`）、任务→工具序列、硬约束
+
 ## 三种调用方式
 
 | 层 | 方式 | 示例 |
