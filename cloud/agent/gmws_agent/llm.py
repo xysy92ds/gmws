@@ -35,7 +35,7 @@ def to_openai_tools(mcp_tools: list[dict]) -> list[dict]:
 
 
 class OpenAICompatLLM:
-    """无状态客户端；每次 run 一个会话。"""
+    """无状态客户端；每个 (base_url, api_key, model) 一个实例。"""
 
     def __init__(
         self,
@@ -87,3 +87,75 @@ class OpenAICompatLLM:
             return data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as e:
             raise LLMError(f"LLM 响应格式异常: {str(data)[:300]}") from e
+
+
+def _is_auth_or_rate_limit(error_text: str) -> bool:
+    """401/403/429 类错误值得换 key 重试；其他（超时/格式）换了也一样。"""
+    return any(code in error_text for code in ("HTTP 401", "HTTP 403", "HTTP 429", "401", "403", "429"))
+
+
+class LLMPool:
+    """多密钥/多渠道 LLM：每个 entry 是一个 (base_url, api_key, model) 三元组。
+
+    - 正常：从上次成功的 key 继续（游标），避免无谓换 key
+    - 401/403/429：本会话内换下一个 key 重试（最多遍历全部一次）
+    - 其他错误：直接抛给调用方（Agent 循环自己消化）
+
+    与 dsh-go 的「自定义渠道」同构：一个渠道=一个 base_url+key+模型列表。
+    """
+
+    def __init__(self, entries: list[dict], factory=None) -> None:
+        if not entries:
+            raise LLMError("LLMPool 需要至少一个 (base_url, api_key, model)")
+        for e in entries:
+            if not e.get("base_url") or not e.get("model"):
+                raise LLMError("LLMPool entry 缺 base_url/model: %s" % e)
+        self.entries = entries
+        self._factory = factory or OpenAICompatLLM
+        self._cursor = 0
+        self._failures: list[str] = []
+
+    @property
+    def active_entry(self) -> dict:
+        return self.entries[self._cursor]
+
+    def chat(self, messages: list[dict], tools: Optional[list[dict]] = None, temperature: float = 0.2) -> dict:
+        n = len(self.entries)
+        last: Optional[LLMError] = None
+        for attempt in range(n):
+            i = (self._cursor + attempt) % n
+            llm = self._factory(**{k: self.entries[i][k] for k in ("base_url", "api_key", "model") if k in self.entries[i]})
+            try:
+                out = llm.chat(messages, tools, temperature)
+                self._cursor = i  # 记住可用的 key
+                return out
+            except LLMError as e:
+                last = e
+                if _is_auth_or_rate_limit(str(e)) and attempt < n - 1:
+                    continue
+                raise
+        assert last is not None
+        raise last
+
+
+def make_llm_from_env() -> "OpenAICompatLLM | LLMPool":
+    """按环境变量装配 LLM（单 key → OpenAICompatLLM；多 key → LLMPool）。
+
+    单 key：GMWS_LLM_API_KEY / GMWS_LLM_BASE_URL / GMWS_LLM_MODEL
+    多 key：GMWS_LLM_API_KEYS=k1,k2,...  可选 GMWS_LLM_BASE_URLS / GMWS_LLM_MODELS
+            （逗号分隔、长度与 keys 相同；缺省时其余位置复用单 key 的 URL/模型）
+    """
+    keys = [k.strip() for k in os.environ.get("GMWS_LLM_API_KEYS", "").split(",") if k.strip()]
+    if not keys:
+        return OpenAICompatLLM()  # 走单 key 路径（缺配置时报错提示）
+    base_urls = [u.strip() for u in os.environ.get("GMWS_LLM_BASE_URLS", "").split(",") if u.strip()]
+    models = [m.strip() for m in os.environ.get("GMWS_LLM_MODELS", "").split(",") if m.strip()]
+    default_url = os.environ.get("GMWS_LLM_BASE_URL", "")
+    default_model = os.environ.get("GMWS_LLM_MODEL", "")
+    entries = []
+    for idx, key in enumerate(keys):
+        url = base_urls[idx] if idx < len(base_urls) else default_url
+        model = models[idx] if idx < len(models) else default_model
+        entries.append({"base_url": url, "api_key": key, "model": model})
+    return LLMPool(entries)
+

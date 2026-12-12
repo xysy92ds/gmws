@@ -3,14 +3,17 @@
 用法：
   python3 -m gmws_agent --host 127.0.0.1 --port 8765 --check        # 连通性自检
   python3 -m gmws_agent --host 127.0.0.1 --port 8765 "做一个会跳的小球游戏"
-环境变量（LLM）：GMWS_LLM_BASE_URL / GMWS_LLM_API_KEY / GMWS_LLM_MODEL
+环境变量（LLM，单 key）：GMWS_LLM_BASE_URL / GMWS_LLM_API_KEY / GMWS_LLM_MODEL
+环境变量（多 key，401/403/429 自动换 key）：
+  GMWS_LLM_API_KEYS=k1,k2  可选 GMWS_LLM_BASE_URLS / GMWS_LLM_MODELS（逗号分隔，长度对齐；
+  缺省位置复用单 key 的 URL/模型）
 """
 from __future__ import annotations
 
 import argparse
 import sys
 
-from .llm import OpenAICompatLLM
+from .llm import make_llm_from_env
 from .loop import AgentLoop
 from .mcp_client import McpClient
 
@@ -34,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
             if not args.task:
                 print("缺任务：给 task 或 --check", file=sys.stderr)
                 return 2
-            llm = OpenAICompatLLM()
+            llm = make_llm_from_env()
             loop = AgentLoop(mcp, llm, max_rounds=args.max_rounds, verbose=not args.quiet)
             result = loop.run(args.task)
     except Exception as e:  # noqa: BLE001 — CLI 边界统一汇报
