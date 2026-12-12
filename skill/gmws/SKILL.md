@@ -35,8 +35,8 @@ PYTHONPATH=cloud/agent python3 ci/m2_accept.py
 
 | 任务 | 序列 |
 |---|---|
-| 建新工程 | `project_new` → `scene_new` → `scene_add_node`×n → `scene_set_prop` → `file_write` 脚本 → `run_project` → `logs_tail` |
-| 导入素材 | `asset_import(source="/sdcard/Download/x.png")` → `scene_set_prop(texture="res://assets/x.png")` |
+| 建新工程 | `project_new(template=basic/platformer/ui)` → `scene_new` → `scene_add_node`×n → `scene_set_prop` → `file_write` 脚本 → `run_project` → `logs_tail` |
+| 导入素材 | `asset_import(source="/sdcard/Download/x.png")`；URL 素材用 `python3 ci/gmws_fetch.py <url>`（下载+导入一步）→ `scene_set_prop(texture="res://assets/x.png")` |
 | 跑起来看效果 | `run_project` → 等 3s → `logs_tail` → `screenshot` → `stop_project` |
 | 改现有场景 | `file_read` / `scene_add_node` / `scene_set_prop` / `scene_connect_signal` |
 | 自检场景 | `scene_inspect(scene)` / `file_list` |

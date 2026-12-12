@@ -26,7 +26,7 @@ TOOLS: list[dict] = [
         "editor_status", "project_new", "project_open", "file_read", "file_write",
         "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
         "run_project", "stop_project", "logs_tail", "screenshot", "asset_import", "file_delete", "scene_remove_node",
-        "scene_inspect", "file_list",
+        "scene_inspect", "file_list", "resource_create", "resource_set",
     ]
 ]
 
@@ -56,7 +56,7 @@ class MockGodot:
             f"mcp=tcp://127.0.0.1:{self.port} running={self.running} log_lines={len(self.logs)}"
         )
 
-    def project_new(self, name: str, title: str = "") -> str:
+    def project_new(self, name: str, title: str = "", template: str = "basic") -> str:
         if not name or not all(c.isalnum() or c in "_-" for c in name):
             raise ValueError("project_new: name 缺失或含非法字符")
         self.projects[name] = {
@@ -141,7 +141,7 @@ class MockGodot:
         self.logs.append("[STOP] game stopped")
         return "game stopped"
 
-    def logs_tail(self, lines: int = 50) -> str:
+    def logs_tail(self, lines: int = 50, level: str = "all") -> str:
         if not self.logs:
             raise ValueError("logs_tail: 无日志（游戏未运行过）")
         return "\n".join(self.logs[-max(1, lines):])
@@ -172,6 +172,18 @@ class MockGodot:
             raise ValueError(f"scene_remove_node: 节点不存在 {node_path}")
         del sc["nodes"][node_path]
         return f"removed {node_path} from {scene}"
+
+    def resource_create(self, path: str = "", type: str = "", properties: dict | None = None) -> str:
+        if not path or not type:
+            raise ValueError("resource_create: 需要 path 与 type")
+        self.resources[path] = {"type": type, "properties": properties or {}}
+        return f"created {path} ({type})"
+
+    def resource_set(self, path: str = "", property: str = "", value=None) -> str:
+        if path not in self.resources:
+            raise ValueError(f"resource_set: 资源不存在 {path}")
+        self.resources[path]["properties"][property] = value
+        return f"set {path}.{property}"
 
     def scene_inspect(self, scene: str = "") -> str:
         sc = self._get_scene(scene)

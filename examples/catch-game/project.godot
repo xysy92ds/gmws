@@ -1,0 +1,16 @@
+; GMWS 完整示例：接豆豆（无素材依赖，触控可玩）
+config/name="Catch Game"
+config/description="GMWS example: catch the falling beans"
+config/features=PackedStringArray("4.8")
+
+[application]
+run/main_scene="res://main.tscn"
+config/icon="res://icon.svg"
+
+[display]
+window/size/viewport_width=360
+window/size/viewport_height=640
+window/stretch/mode="canvas_items"
+
+[debug]
+file_logging/enable_file_logging=true

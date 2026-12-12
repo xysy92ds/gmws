@@ -24,7 +24,7 @@
     },
     {
       "name": "project_new",
-      "description": "新建一个 Godot 4 项目脚手架：project.godot、.gitignore、icon.svg、main.tscn、main.gd，并开启日志写文件（debug/file_logging/enable_log_file=true）。新目录默认创建在当前编辑器项目根的同级目录。",
+      "description": "新建一个 Godot 4 项目脚手架（支持 basic/platformer/ui 模板）：project.godot、.gitignore、icon.svg、main.tscn、main.gd，并开启日志写文件（debug/file_logging/enable_log_file=true）。新目录默认创建在当前编辑器项目根的同级目录。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -35,6 +35,16 @@
           "title": {
             "type": "string",
             "description": "显示名称（config/name），缺省同 name"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "platformer",
+              "ui"
+            ],
+            "default": "basic",
+            "description": "脚手架模板：basic 最小 / platformer 2D 平台骨架 / ui 表单骨架"
           }
         },
         "required": [
@@ -242,6 +252,15 @@
           "lines": {
             "type": "integer",
             "default": 50
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "all",
+              "error"
+            ],
+            "default": "all",
+            "description": "all=全部；error=只留 ERROR 行"
           }
         },
         "additionalProperties": false
@@ -351,6 +370,56 @@
             "default": "res://"
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "resource_create",
+      "description": "创建资源文件（.tres）：矩形/圆形碰撞形状、Curve、Gradient 等，供 CollisionShape2D.shape 等引用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "Godot 类名，如 RectangleShape2D/CircleShape2D/Curve/Gradient"
+          },
+          "properties": {
+            "type": "object",
+            "description": "初始属性（JSON）",
+            "default": {}
+          }
+        },
+        "required": [
+          "path",
+          "type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "resource_set",
+      "description": "修改资源文件（.tres）属性并保存。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "value": {
+            "description": "JSON 值"
+          }
+        },
+        "required": [
+          "path",
+          "property",
+          "value"
+        ],
         "additionalProperties": false
       }
     }

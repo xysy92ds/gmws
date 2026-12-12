@@ -87,6 +87,10 @@ func invoke(name: String, args: Variant) -> Dictionary:
 			return _scene_inspect(a)
 		"file_list":
 			return _file_list(a)
+		"resource_create":
+			return _resource_create(a)
+		"resource_set":
+			return _resource_set(a)
 		_:
 			return _fail("unknown tool: %s" % name)
 
@@ -179,25 +183,8 @@ func _project_new(a: Dictionary) -> Dictionary:
 		var err := DirAccess.make_dir_recursive_absolute(pdir)
 		if err != OK:
 			return _fail("project_new: 建目录失败 %s (err %d)" % [pdir, err])
-	var icon := ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"128\" height=\"128\">"
-		+ "<rect width=\"128\" height=\"128\" fill=\"#478cbf\"/><circle cx=\"64\" cy=\"64\" r=\"40\" fill=\"#fff\"/></svg>")
-	var main_scene := ("[gd_scene load_steps=2 format=3]\n\n"
-		+ "[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1_main\"]\n\n"
-		+ "[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1_main\")\n")
-	var main_gd := ("extends Node\n\n## GMWS 脚手架主脚本：运行后向日志写一行（logs_tail 可读）。\n"
-		+ "func _ready() -> void:\n\tprint(\"[gmws] hello from \", name)\n")
-	var project_godot := ("; GMWS 脚手架（Godot 4.8，ADR-001）\n"
-		+ "config/name=\"%s\"\n"
-		+ "config/description=\"GMWS project: %s\"\n\n"
-		+ "[application]\nrun/main_scene=\"res://main.tscn\"\nconfig/icon=\"res://icon.svg\"\n\n"
-		+ "[debug]\nfile_logging/enable_log_file=true\n") % [title, title]
-	var files := [
-		["project.godot", project_godot],
-		[".gitignore", ".godot/\n*.import\n"],
-		["icon.svg", icon],
-		["main.tscn", main_scene],
-		["main.gd", main_gd],
-	]
+	var template := str(a.get("template", "basic"))
+	var files := _template_files(template, title)
 	var written: Array = []
 	for item in files:
 		var ab := pdir.path_join(str(item[0]))
@@ -468,6 +455,15 @@ func _logs_tail(a: Dictionary) -> Dictionary:
 		return _fail("logs_tail: 无日志（游戏未运行过，或 file_logging 未生效，V8）")
 	var all := "\n".join(chunks)
 	var lines2 := all.split("\n", false)
+	if str(a.get("level", "all")) == "error":
+		var err_lines: Array = []
+		for ln in lines2:
+			var t := str(ln)
+			if t.contains("ERROR") or t.contains("Parse Error") or t.contains("SCRIPT ERROR"):
+				err_lines.append(t)
+		if err_lines.is_empty():
+			return _ok("(无 ERROR 行)")
+		return _ok("\n".join(err_lines))
 	return _ok("\n".join(lines2.slice(max(0, lines2.size() - n), lines2.size())))
 
 
@@ -625,3 +621,93 @@ func _scan_dir(dir: String, out: Array, depth: int) -> void:
 		if sn == ".godot" or sn.begins_with("."):
 			continue
 		_scan_dir(dir + sn + "/", out, depth + 1)
+
+
+func _template_files(template: String, title: String) -> Array:
+	var icon := ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"128\" height=\"128\">"
+		+ "<rect width=\"128\" height=\"128\" fill=\"#478cbf\"/><circle cx=\"64\" cy=\"64\" r=\"40\" fill=\"#fff\"/></svg>")
+	var project_godot := ("; GMWS 脚手架（Godot 4.8，ADR-001）\n"
+		+ "config/name=\"%s\"\n"
+		+ "config/description=\"GMWS project: %s\"\n\n"
+		+ "[application]\nrun/main_scene=\"res://main.tscn\"\nconfig/icon=\"res://icon.svg\"\n\n"
+		+ "[debug]\nfile_logging/enable_file_logging=true\n") % [title, title]
+	if template == "platformer":
+		var scene := ("[gd_scene load_steps=3 format=3]\n\n"
+			+ "[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1_main\"]\n\n"
+			+ "[node name=\"Main\" type=\"Node2D\"]\nscript = ExtResource(\"1_main\")\n\n"
+			+ "[node name=\"Player\" type=\"CharacterBody2D\" parent=\".\"]\nposition = Vector2(100, 300)\n\n"
+			+ "[node name=\"Camera2D\" type=\"Camera2D\" parent=\"Player\"]\n")
+		var gd := ("extends Node2D\n\n## GMWS 平台骨架：左右移动+跳跃（触控/键盘都行，按需改）\n"
+			+ "var _vy := 0.0\nvar _speed := 220.0\nvar _player: CharacterBody2D\n\n"
+			+ "func _ready() -> void:\n\t_player = $Player\n\tprint(\"[gmws] platformer ready\")\n\n"
+			+ "func _physics_process(delta: float) -> void:\n"
+			+ "\tvar dir := Input.get_axis(\"ui_left\", \"ui_right\")\n"
+			+ "\t_player.velocity.x = dir * _speed\n"
+			+ "\t_vy += 900.0 * delta\n"
+			+ "\tif _player.is_on_floor():\n"
+			+ "\t\t_vy = 0.0\n"
+			+ "\t\tif Input.is_action_just_pressed(\"ui_accept\"):\n"
+			+ "\t\t\t_vy = -420.0\n"
+			+ "\t_player.velocity.y = _vy\n"
+			+ "\t_player.move_and_slide()\n")
+		return [["project.godot", project_godot], [".gitignore", ".godot/\n*.import\n"], ["icon.svg", icon], ["main.tscn", scene], ["main.gd", gd]]
+	if template == "ui":
+		var scene2 := ("[gd_scene load_steps=2 format=3]\n\n"
+			+ "[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1_main\"]\n\n"
+			+ "[node name=\"Main\" type=\"Control\"]\nscript = ExtResource(\"1_main\")\n\n"
+			+ "[node name=\"Title\" type=\"Label\" parent=\".\"]\noffset_left = 24.0\noffset_top = 24.0\ntext = \"GMWS UI\"\n\n"
+			+ "[node name=\"StartButton\" type=\"Button\" parent=\".\"]\noffset_left = 24.0\noffset_top = 80.0\ntext = \"开始\"\n")
+		var gd2 := ("extends Control\n\n## GMWS UI 骨架：按钮连信号\n"
+			+ "func _ready() -> void:\n\tprint(\"[gmws] ui ready\")\n\n"
+			+ "func _on_start_button_pressed() -> void:\n\tprint(\"[gmws] start pressed\")\n")
+		return [["project.godot", project_godot], [".gitignore", ".godot/\n*.import\n"], ["icon.svg", icon], ["main.tscn", scene2], ["main.gd", gd2]]
+	# basic
+	var main_scene := ("[gd_scene load_steps=2 format=3]\n\n"
+		+ "[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1_main\"]\n\n"
+		+ "[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1_main\")\n")
+	var main_gd := ("extends Node\n\n## GMWS 脚手架主脚本：运行后向日志写一行（logs_tail 可读）。\n"
+		+ "func _ready() -> void:\n\tprint(\"[gmws] hello from \", name)\n")
+	return [["project.godot", project_godot], [".gitignore", ".godot/\n*.import\n"], ["icon.svg", icon], ["main.tscn", main_scene], ["main.gd", main_gd]]
+
+
+func _resource_create(a: Dictionary) -> Dictionary:
+	var path := str(a.get("path", ""))
+	var type := str(a.get("type", ""))
+	if path == "" or type == "":
+		return _fail("resource_create: 需要 path 与 type")
+	if not path.begins_with("res://"):
+		path = "res://" + path
+	var ab := _res_abs(path)
+	DirAccess.make_dir_recursive_absolute(ab.get_base_dir())
+	var obj: Object = ClassDB.instantiate(type)
+	if obj == null or not (obj is Resource):
+		return _fail("resource_create: 未知资源类型 %s" % type)
+	var res := obj as Resource
+	var props: Variant = a.get("properties", {})
+	if typeof(props) == TYPE_DICTIONARY:
+		for k in props:
+			res.set(str(k), _coerce_prop(res.get(str(k)), props[k]))
+	var err := ResourceSaver.save(res, ab)
+	if err != OK:
+		return _fail("resource_create: 保存失败 (err %d)" % err)
+	return _ok("created %s (%s)" % [path, type])
+
+
+func _resource_set(a: Dictionary) -> Dictionary:
+	var path := str(a.get("path", ""))
+	var prop := str(a.get("property", ""))
+	if path == "" or prop == "":
+		return _fail("resource_set: 需要 path 与 property")
+	if not path.begins_with("res://"):
+		path = "res://" + path
+	var ab := _res_abs(path)
+	if not FileAccess.file_exists(ab):
+		return _fail("resource_set: 资源不存在 %s" % path)
+	var res: Resource = ResourceLoader.load(ab, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if res == null:
+		return _fail("resource_set: 加载失败 %s" % path)
+	res.set(prop, _coerce_prop(res.get(prop), a.get("value")))
+	var err := ResourceSaver.save(res, ab)
+	if err != OK:
+		return _fail("resource_set: 保存失败 (err %d)" % err)
+	return _ok("set %s.%s = %s" % [path, prop, JSON.stringify(a.get("value"))])
