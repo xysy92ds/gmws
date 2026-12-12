@@ -178,8 +178,13 @@ func _send(obj: Dictionary) -> void:
 	])
 	out.append_array(payload)
 	if _is_v48:
-		var pr: Array = _client.put_data(out)  # [err, sent]
-		if int(pr[0]) != 0:
-			push_warning("[gmws-mcp] put_data err=%s" % str(pr[0]))
+		# M2 实机发现：4.8 桌面构建 put_data 返回 [err, sent] 数组，Android 构建返回 Error(int)。
+		# 用无类型接收并两种都处理，避免 "assign int to Array" 崩溃。
+		var pr = _client.put_data(out)
+		if typeof(pr) == TYPE_ARRAY:
+			if int(pr[0]) != 0:
+				push_warning("[gmws-mcp] put_data err=%s" % str(pr[0]))
+		elif typeof(pr) == TYPE_INT and int(pr) != 0:
+			push_warning("[gmws-mcp] put_data err=%d" % int(pr))
 	else:
 		_client.put_data(out)
