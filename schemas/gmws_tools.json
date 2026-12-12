@@ -285,6 +285,44 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "file_delete",
+      "description": "删除工程内文件（仅 res:// 路径，防误删工程外文件）；同时清理 .uid/.import 伴生文件并触发导入扫描。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "res:// 文件路径"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scene_remove_node",
+      "description": "删除场景内指定节点（不允许删根节点），保存回 .tscn。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string"
+          },
+          "node_path": {
+            "type": "string",
+            "description": "相对场景根的节点路径"
+          }
+        },
+        "required": [
+          "scene",
+          "node_path"
+        ],
+        "additionalProperties": false
+      }
     }
   ]
 }

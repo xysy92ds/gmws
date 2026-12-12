@@ -79,6 +79,10 @@ func invoke(name: String, args: Variant) -> Dictionary:
 			return _screenshot(a)
 		"asset_import":
 			return _asset_import(a)
+		"file_delete":
+			return _file_delete(a)
+		"scene_remove_node":
+			return _scene_remove_node(a)
 		_:
 			return _fail("unknown tool: %s" % name)
 
@@ -518,3 +522,47 @@ func _asset_import(a: Dictionary) -> Dictionary:
 		if fs != null and fs.has_method("scan"):
 			fs.call("scan")
 	return _ok("imported %s -> %s (%d bytes)" % [src, dest, data.size()])
+
+
+func _file_delete(a: Dictionary) -> Dictionary:
+	var p := str(a.get("path", ""))
+	if p == "" or not p.begins_with("res://"):
+		return _fail("file_delete: 仅允许 res:// 路径（防误删工程外文件）")
+	var ab := _res_abs(p)
+	if not FileAccess.file_exists(ab):
+		return _fail("file_delete: 文件不存在 %s" % p)
+	var err := DirAccess.remove_absolute(ab)
+	if err != OK:
+		return _fail("file_delete: 删除失败 %s (err %d)" % [p, err])
+	# 清理伴生文件（.uid / .import）
+	for suffix in [".uid", ".import"]:
+		var comp := ab + str(suffix)
+		if FileAccess.file_exists(comp):
+			DirAccess.remove_absolute(comp)
+	var ed := _editor()
+	if ed != null and ed.has_method("get_resource_filesystem"):
+		var fs = ed.call("get_resource_filesystem")
+		if fs != null and fs.has_method("scan"):
+			fs.call("scan")
+	return _ok("deleted %s" % p)
+
+
+func _scene_remove_node(a: Dictionary) -> Dictionary:
+	var ab := _res_abs(str(a.get("scene", "")))
+	var node_path := str(a.get("node_path", ""))
+	if node_path == "":
+		return _fail("scene_remove_node: 需要 node_path（不允许删根节点）")
+	var ps := _load_scene(ab)
+	if ps == null:
+		return _fail("scene_remove_node: 场景加载失败 %s" % _to_res(ab))
+	var root := ps.instantiate()
+	var node := root.get_node(node_path)
+	if node == null:
+		root.free()
+		return _fail("scene_remove_node: 节点不存在 %s" % node_path)
+	node.get_parent().remove_child(node)
+	node.free()
+	var err := _save_scene(root, ab)
+	if err != OK:
+		return _fail("scene_remove_node: 保存失败 (err %d)" % err)
+	return _ok("removed %s from %s" % [node_path, _to_res(ab)])

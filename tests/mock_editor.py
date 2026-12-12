@@ -25,7 +25,7 @@ TOOLS: list[dict] = [
     for n in [
         "editor_status", "project_new", "project_open", "file_read", "file_write",
         "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
-        "run_project", "stop_project", "logs_tail", "screenshot", "asset_import",
+        "run_project", "stop_project", "logs_tail", "screenshot", "asset_import", "file_delete", "scene_remove_node",
     ]
 ]
 
@@ -154,6 +154,23 @@ class MockGodot:
             dest = "res://" + dest
         self.assets[dest] = f"<mock-asset {source}>"
         return f"imported {source} -> {dest}"
+
+    def file_delete(self, path: str = "") -> str:
+        if not path or not path.startswith("res://"):
+            raise ValueError("file_delete: 仅允许 res:// 路径")
+        rel = path[6:]
+        files = self.projects.get(self.current or "", {})
+        if rel not in files:
+            raise ValueError(f"file_delete: 文件不存在 {path}")
+        del files[rel]
+        return f"deleted {path}"
+
+    def scene_remove_node(self, scene: str = "", node_path: str = "") -> str:
+        sc = self._get_scene(scene)
+        if not node_path or node_path not in sc["nodes"]:
+            raise ValueError(f"scene_remove_node: 节点不存在 {node_path}")
+        del sc["nodes"][node_path]
+        return f"removed {node_path} from {scene}"
 
     def screenshot(self, inline: bool = False) -> tuple[str, list[str]]:
         extra = [PNG_1PX.decode("ascii")] if inline else []
