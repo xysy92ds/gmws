@@ -1,6 +1,6 @@
 # GMWS — Godot 手机 AI 开发工作站
 
-用户只面对一个对话界面；AI Agent 通过 [MCP](https://modelcontextprotocol.io) 结构化接口，直接操作 **Android 手机上的 Godot 4.8 编辑器**，完成 建项目 → 写 GDScript → 搭场景 → 运行调试。主线零 ADB、零虚拟机、零 PC。
+用户只面对一个对话界面；AI Agent 通过 [MCP](https://modelcontextprotocol.io) 结构化接口，直接操作 **Android 手机上的 Godot 4.8 编辑器**，完成 建项目 → 写 GDScript → 搭场景 → 运行调试。主线零 ADB、零虚拟机、零 PC（Godot ≥4.8 用新网络 API，≤4.7 自动回退，见 ADR-010）。
 
 ```
  对话界面(dsh-go / 自研App / Web)
@@ -14,17 +14,26 @@
                               项目文件（手机存储）＋ 运行中的游戏
 ```
 
+## 三种调用方式
+
+| 层 | 方式 | 示例 |
+|---|---|---|
+| 对话 | 直接说话（dsh-go 里的 Agent） | “给 ball.tscn 加个 Sprite2D 叫 Ball，位置 (100,200)” |
+| 终端 | 现成 Agent 循环 | `python3 -m gmws_agent "做一个会跳的小球"` |
+| 协议 | MCP 客户端直连 | `McpClient("127.0.0.1", 8765).call_tool("editor_status", {})` |
+
 ## 目录
 
 | 路径 | 职责 |
 |---|---|
 | `device/editor/` | 官方 Godot Android 编辑器 + GABE 下载脚本（URL 已验证） |
 | `device/mcp-addon/` | GMWS MCP 插件（GDScript，装进编辑器工程，起 TCP 服务） |
-| `cloud/agent/` | Agent 循环（纯 Python 标准库；OpenAI 兼容 LLM 接口） |
+| `cloud/agent/` | Agent 循环（纯 Python 标准库；OpenAI 兼容 LLM 接口，支持多 key 池） |
 | `schemas/gmws_tools.json` | **协议单一真相源**（13 个工具，CI 同步校验） |
 | `tests/` | mock 编辑器 + E2E，不依赖真机，<1 分钟跑完 |
-| `docs/` | PLAN / ARCHITECTURE / MCP-TOOLS / DSH-INTEGRATION / ROADMAP |
+| `docs/` | PLAN / ARCHITECTURE / MCP-TOOLS / DSH-INTEGRATION / ROADMAP / **M1-PHONE-SETUP** / **DEMO-RESULTS** / **RESEARCH-DEBUG-HOTRELOAD** |
 | `examples/hello-world/` | `project_new` 应产出的参考项目 |
+| `ci/` | 测试、GDScript 质量门（真 Godot 4.8 headless）、M2 实机验收脚本 |
 
 ## 快速开始
 
@@ -32,9 +41,15 @@
 # 1) 测试（无需真机、无需 Godot）
 ci/run_tests.sh
 
-# 2) 手机上：装编辑器 + 插件（见 device/editor/README.md、device/mcp-addon/INSTALL.md）
+# 2) GDScript 质量门（自动下载对应架构 Godot 4.8 headless）
+ci/godot_check.sh
 
-# 3) Agent 跑全流程（手机与 agent 同机或同局域网）
+# 3) 手机上：装编辑器 + 插件 → docs/M1-PHONE-SETUP.md
+
+# 4) M2 实机验收（运行/日志/截图，只读诊断）
+PYTHONPATH=cloud/agent python3 ci/m2_accept.py
+
+# 5) Agent 跑全流程（手机与 agent 同机或同局域网）
 export GMWS_LLM_API_KEY=... GMWS_LLM_BASE_URL=... GMWS_LLM_MODEL=...
 python3 -m gmws_agent --host 127.0.0.1 --port 8765 "做一个会跳的小球游戏"
 ```
