@@ -79,3 +79,10 @@ c8f28b4bd6eb4aca8273a347816af6febd6b49f6311ffebde051a6f5059d2262  gabe-android.a
 - 本地校验命令：`sha256sum /sdcard/Download/DSH-Go/godot-4.8-android-editor.apk`（应与上表一致）。
 - 来源：编辑器 `downloads.godotengine.org`（version=4.8 stable，302 → godot-releases 对象存储）；GABE `github.com/godotengine/android-editor-buildenv-app`（latest）。
 - 说明：编辑器 APK 首次下载在 51% 处瞬断，用 `curl -C -` 续传补齐，最终完整 627,086,184 B、exit 0。
+
+## 本次已替用户预置（2026-12-12）
+
+- 工程目录：`/sdcard/Documents/我的创世神/`（config/name 一致，引擎特性 4.8，已确认）
+- 插件位置：`/sdcard/Documents/我的创世神/addons/gmws_mcp/`（5 个文件全部到位，与仓库版本 md5 逐字节一致）
+- 代码状态：对应提交 `3eb58df`（真实 Godot 4.8 headless 校验全绿）
+- 用户侧只剩两步：编辑器里启用插件 → 看 `[gmws-mcp] listening on 127.0.0.1:8765`
