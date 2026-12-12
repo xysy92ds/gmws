@@ -91,12 +91,11 @@ func _ok(s: String) -> Dictionary:
 	return {"ok": true, "text": s}
 
 
-func _editor() -> EditorInterface:
-	# 4.8 起 EditorInterface.get_editor_interface() 已删除（ADR-009）：
-	# EditorInterface 本身注册为引擎单例，经 Engine.get_singleton 获取；
-	# 非编辑器环境返回 null，调用方按原逻辑走 _fail 报错路径。
-	var s: Variant = Engine.get_singleton("EditorInterface")
-	return s as EditorInterface
+func _editor() -> Object:
+	# 4.8 起 EditorInterface.get_editor_interface() 已删除（ADR-009）；
+	# 且 M2 实机发现 `as EditorInterface` 强转触发 VM opcode 31 内部错误
+	# （4.8 里 EditorInterface 解析为编辑器单例而非普通类）→ 改返回 Object，动态调用。
+	return Engine.get_singleton("EditorInterface")
 
 
 func _project_root_abs() -> String:
@@ -401,11 +400,13 @@ func _stop_project() -> Dictionary:
 	var ed := _editor()
 	if ed == null:
 		return _fail("stop_project: EditorInterface 不可用")
-	if ed.has_method("stop_playing"):
-		ed.stop_playing()
-		_game_running = false
-		return _ok("game stopped")
-	return _fail("stop_project: stop_playing 不可用（V7）")
+	# 4.8 文档实证：停止方法名为 stop_playing_scene（旧名 stop_playing 已不存在）
+	for m in ["stop_playing_scene", "stop_playing", "stop_current_scene_playing"]:
+		if ed.has_method(m):
+			ed.call(m)
+			_game_running = false
+			return _ok("game stopped via %s" % m)
+	return _fail("stop_project: 无可用停止方法（V7，API 漂移）")
 
 
 func _logs_tail(a: Dictionary) -> Dictionary:
@@ -417,13 +418,21 @@ func _logs_tail(a: Dictionary) -> Dictionary:
 		var so := str(eng.call("get_stdout")).trim_suffix("\n")
 		if so != "":
 			chunks.append("[stdout]\n" + so)
-	# 路 2：user:// 下 file_logging 日志（MVP 扫 *.log，实际文件名待 V8 确认）
+	# 路 2：file_logging 日志（引擎源码实证：默认写 user://logs/godot.log；根目录兜底）
+	var candidates: Array = []
 	var da := DirAccess.open("user://")
 	if da:
-		var candidates: Array = []
 		for fname in da.get_files():
 			if str(fname).get_extension().to_lower() == "log":
 				candidates.append("user://" + str(fname))
+	var dl := DirAccess.open("user://logs")
+	if dl:
+		for fname2 in dl.get_files():
+			if str(fname2).get_extension().to_lower() == "log":
+				candidates.append("user://logs/" + str(fname2))
+	if candidates.is_empty():
+		chunks.append("[hint] user:// 下未找到 *.log（确认 project.godot 的 debug/file_logging/enable_file_logging=true）")
+	if da:
 		candidates.sort()  # MVP：按文件名近似取最新；V8 后改按 mtime
 		for c in candidates:
 			var lf := FileAccess.open(c, FileAccess.READ)
@@ -440,25 +449,23 @@ func _logs_tail(a: Dictionary) -> Dictionary:
 
 
 func _screenshot(a: Dictionary) -> Dictionary:
-	if _editor() == null:
+	var ed := _editor()
+	if ed == null:
 		return _fail("screenshot: EditorInterface 不可用（非编辑器环境）")
-	# 4.8 删了 EditorInterface.get_root_control，且 EditorMainLoop 类型不暴露给 GDScript；
-	# 从主循环动态取根控件（has_method 守卫，跨版本安全，V9）
-	var ml: Object = Engine.get_main_loop()
-	if ml == null or not ml.has_method("get_root_control"):
-		return _fail("screenshot: 主循环无 get_root_control（V9）")
-	var root_c = ml.get_root_control()
+	# 4.8 文档实证：截图入口是 EditorInterface.get_base_control()（根 Control），
+	# 而非已删除的 get_root_control / 不暴露的 EditorMainLoop（V9）。
+	var root_c: Control = null
+	if ed.has_method("get_base_control"):
+		root_c = ed.call("get_base_control")
 	if root_c == null:
-		return _fail("screenshot: 根控件为空（V9，headless 无渲染预期失败）")
+		return _fail("screenshot: get_base_control 不可用（V9）")
 	var img: Image = root_c.get_viewport().get_texture().get_image()
 	if img == null:
 		return _fail("screenshot: 取图失败（V9）")
 	var path := "user://gmws_screenshot.png"
-	var err := img.save_png(path)
-	if err != OK:
-		return _fail("screenshot: 存 PNG 失败 (err %d, V9)" % err)
+	if img.save_png(path) != OK:
+		return _fail("screenshot: 存 PNG 失败（V9）")
 	var r := _ok("saved %s (%dx%d)" % [path, img.get_width(), img.get_height()])
 	if bool(a.get("inline", false)):
-		var bytes := FileAccess.get_file_as_bytes(path)
-		r["extra"] = [Marshalls.raw_to_base64(bytes)]
+		r["extra"] = [Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(path))]
 	return r

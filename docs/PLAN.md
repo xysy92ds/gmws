@@ -33,19 +33,21 @@
 
 | # | 工具/行为 | 风险点 | 结果 |
 |---|---|---|---|
-| V1 | 编辑器 APK 4.8.0 安装并启动（Vulkan 1.0+） | 机型 GPU 驱动 | ☐ |
-| V2 | 插件 enable 后 `127.0.0.1:8765` 可连 | Android 进程内 listen 权限 | ◐ headless 已证（真编辑器 listening） |
-| V3 | `ProjectSettings.globalize_path("res://")` 绝对路径可写 | 安卓存储路径/权限 | ◐ 逻辑已证（headless 真实写盘） |
-| V4 | `project_new` 同级目录建脚手架 | 同上 | ◐ 逻辑已证（5 文件真实落盘） |
-| V5 | 文本 `.tscn` 写回（`ResourceSaver.save` + .tscn） | 版本格式 | ◐ 已证（真实 .tscn 落盘） |
-| V6 | `scene_add_node/set_prop/connect_signal` 保存后可再加载 | — | ◐ 已证（position+connection 落盘） |
-| V7 | `run_project`（`EditorInterface.play_main_scene` 等守卫链） | 移动端 in-editor 运行支持度 | ☐ |
-| V8 | `logs_tail`（file_logging 日志文件路径） | 日志文件名/位置 | ☐ |
+| V1 | 编辑器 APK 4.8.0 安装并启动（Vulkan 1.0+） | 机型 GPU 驱动 | ✅ 已装并运行（GL Compatibility 渲染） |
+| V2 | 插件 enable 后 `127.0.0.1:8765` 可连 | Android 进程内 listen 权限 | ✅ 手机实测（listening+connected） |
+| V3 | `ProjectSettings.globalize_path("res://")` 绝对路径可写 | 安卓存储路径/权限 | ✅ 手机实测（/storage/emulated/0/Documents/） |
+| V4 | `project_new` 同级目录建脚手架 | 同上 | ✅ 手机实测（gmws-demo 5 文件落盘） |
+| V5 | 文本 `.tscn` 写回（`ResourceSaver.save` + .tscn） | 版本格式 | ✅ 手机实测 |
+| V6 | `scene_add_node/set_prop/connect_signal` 保存后可再加载 | — | ✅ 手机实测（ball.tscn position+connection） |
+| V7 | `run_project`（`EditorInterface.play_main_scene` 等守卫链） | 移动端 in-editor 运行支持度 | ✅ 手机实测（play_main_scene / stop_playing_scene） |
+| V8 | `logs_tail`（file_logging 日志文件路径） | 日志文件名/位置 | ✅ 手机实测（user://logs/godot.log） |
 | V9 | `screenshot`（`EditorInterface.get_root_control` 守卫） | 视口取图 | ☐ |
 | V10 | `project_open`（重启编辑器实例切项目） | 安卓上重启自身 | ☐ |
 | V11 | 单连接 MCP 客户端（dsh-go 或 python）长会话稳定 | 前台/后台策略杀进程 | ☐ |
 | V12 | GABE Gradle 导出（可选能力，二期） | JDK/SDK 组件在机 | ☐ |
 | V13 | 4.8 传输分支（TCPServer/StreamPeerTCP 数组返回语义）与 4.7 回退分支（ADR-010） | 双版本双跑 | ◐ 4.8 分支 headless 已证；4.7 待双跑 |
+
+> **M2 状态（2026-12-12）**：V1–V9 全部实机通过；V10（project_open 重启）与 V11（长会话）、V12（GABE 导出）、V13（4.7 回退）待后续。
 
 ## M1 任务清单
 

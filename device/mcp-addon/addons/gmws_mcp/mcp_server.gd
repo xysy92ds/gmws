@@ -79,12 +79,16 @@ func _process(_delta: float) -> void:
 
 
 func _pump_v48() -> void:
+	# ADR-004：新连接挤掉旧连接。M2 实机发现：旧客户端断开后 get_status 未及时变化，
+	# 若只在 _client==null 时 accept，服务会永久卡在旧连接上 → 改为只要有新连接就替换。
+	if _server.is_connection_available():
+		if _client != null:
+			_close_client()
+		_client = _server.take_connection()
+		print("[gmws-mcp] client connected (v48 transport)")
+		_rx = PackedByteArray()
+		return
 	if _client == null:
-		if _server.is_connection_available():
-			_client = _server.take_connection()
-			print("[gmws-mcp] client connected (v48 transport)")
-			_rx = PackedByteArray()
-			return
 		return
 	# 连接断开检测（StreamPeerTCP 无 close()，用 get_status）
 	if int(_client.get_status()) != 2:  # 2 = CONNECTED（4.8 Status 枚举）

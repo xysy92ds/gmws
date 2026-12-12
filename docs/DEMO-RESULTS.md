@@ -68,3 +68,31 @@ sleep 15 && PYTHONPATH=cloud/agent python3 .cache/e2e_client.py
 - V9：`screenshot`（手机视口取图）
 - V1：APK 安装与 Vulkan 可用性
 - V11：dsh-go 或 python 客户端长会话稳定性
+
+## 真机 M2 结果（2026-12-12，Android 编辑器 4.8.stable）
+
+| 工具 | 结果 | 说明 |
+|---|---|---|
+| initialize / tools/list | ✅ | 13 工具，手机侧 127.0.0.1:8765 |
+| editor_status | ✅ | `godot=4.8-stable (official) project=我的创世神`（手机可取工程名） |
+| run_project | ✅ | `play_main_scene`，游戏实例真实启动 |
+| logs_tail | ✅ | `user://logs/godot.log`（引擎源码实证路径），读到游戏启动日志 |
+| screenshot | ✅ | `EditorInterface.get_base_control()` 2266×1080 存 `user://gmws_screenshot.png` |
+| stop_project | ✅ | `stop_playing_scene` |
+| project_new | ✅ | 手机 `/storage/emulated/0/Documents/gmws-demo` 5 文件落盘 |
+| scene_new / add_node / set_prop / connect_signal | ✅ | 真实 `.tscn` 落盘（position + connection 均在） |
+
+### 真机暴露并修复的 4 个跨平台差异（桌面 headless 全绿也发现不了）
+
+1. `put_data` 返回值：桌面 `[err, sent]` 数组 / Android `Error(int)` → 双类型兼容
+2. `EditorInterface` 强转 `as EditorInterface` 触发 VM opcode 31 → 改 `Object` 动态调用
+3. 停止方法名：`stop_playing_scene`（非 `stop_playing`）
+4. 截图入口：`get_base_control()`（`get_root_control` 在 4.8 已删）；日志路径 `user://logs/godot.log`
+5. 单连接死锁：旧客户端断开后 `get_status` 不更新 → 新连接强制挤掉旧连接（ADR-004 落地）
+
+### 复现
+
+```sh
+cd /root/workspace/godot-mobile-ai-workstation
+PYTHONPATH=cloud/agent python3 ci/m2_accept.py    # 编辑器在前台时运行
+```
