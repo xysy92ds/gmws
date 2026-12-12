@@ -1,0 +1,10 @@
+; GMWS 参考工程（project_new 工具应产出的最小形态，Godot 4.8）
+config/name="Hello World"
+config/description="GMWS reference project"
+
+[application]
+run/main_scene="res://main.tscn"
+config/icon="res://icon.svg"
+
+[debug]
+file_logging/enable_log_file=true

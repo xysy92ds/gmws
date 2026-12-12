@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+
+# Godot
+.godot/
+
+# Downloaded artifacts (editor APKs, GABE)
+downloads/
+*.apk
+
+# OS / editor noise
+.DS_Store
+*.log
+
+# Local environment
+.env

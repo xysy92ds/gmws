@@ -1,0 +1,172 @@
+{
+  "protocol": {
+    "name": "gmws-mcp",
+    "version": "0.1.0",
+    "transport": "tcp",
+    "framing": "4-byte big-endian length prefix + UTF-8 JSON (JSON-RPC 2.0 messages)",
+    "default_port": 8765,
+    "mcp_methods": ["initialize", "tools/list", "tools/call"],
+    "note": "MCP tools 子集。设备侧（addons/gmws_mcp/gmws_tools.json）与本文件逐字节一致，CI 有同步校验（tests/test_schema_sync.py）。"
+  },
+  "tools": [
+    {
+      "name": "editor_status",
+      "description": "查询当前 Godot 编辑器/MCP 服务状态：引擎版本、当前项目、MCP 端口、服务运行时长、游戏是否在运行。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "project_new",
+      "description": "新建一个 Godot 4 项目脚手架：project.godot、.gitignore、icon.svg、main.tscn、main.gd，并开启日志写文件（debug/file_logging/enable_log_file=true）。新目录默认创建在当前编辑器项目根的同级目录。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "项目目录名，仅字母数字与 _ -" },
+          "title": { "type": "string", "description": "显示名称（config/name），缺省同 name" }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "project_open",
+      "description": "让编辑器切换到指定项目（重启编辑器实例加载该项目）。实机验证项：见 docs/PLAN.md。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "项目目录名（project_new 的 name）" }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "file_read",
+      "description": "读取项目内文件（res:// 相对路径或绝对路径）。返回文本内容；图片/二进制返回 base64 标记。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "description": "res://xxx.gd 或绝对路径" }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "file_write",
+      "description": "写入项目内文件（自动建父目录可选）。GDScript 写完后编辑器会自动重导入；可配合 run_project 验证。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "content": { "type": "string", "description": "完整文件内容（覆盖写）" },
+          "create_dirs": { "type": "boolean", "default": true }
+        },
+        "required": ["path", "content"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scene_new",
+      "description": "在当前项目 res:// 下新建文本版 .tscn 场景（可指定根节点类型）。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "如 ball.tscn（可带 res:// 前缀或相对 res:// 的路径）" },
+          "root_type": { "type": "string", "default": "Node", "description": "根节点类型：Node/Node2D/Control/..." }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scene_add_node",
+      "description": "向指定场景添加子节点（类型 + 名称 + 父路径），保存回 .tscn。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": { "type": "string" },
+          "node_name": { "type": "string" },
+          "node_type": { "type": "string", "description": "Godot 类名，如 Sprite2D / Label / Timer" },
+          "parent": { "type": "string", "description": "父节点路径（相对场景根），缺省为根节点" }
+        },
+        "required": ["scene", "node_name", "node_type"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scene_set_prop",
+      "description": "设置场景内某节点的属性值并保存回 .tscn。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": { "type": "string" },
+          "node_path": { "type": "string", "description": "相对场景根，如 Sprite2D/texture" },
+          "property": { "type": "string" },
+          "value": { "description": "JSON 值：number / string / boolean / array" }
+        },
+        "required": ["scene", "node_path", "property", "value"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scene_connect_signal",
+      "description": "在场景内连接信号（from 节点 → to 节点的 method），保存回 .tscn。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": { "type": "string" },
+          "from_node": { "type": "string" },
+          "signal": { "type": "string", "description": "如 timer_timeout / body_entered" },
+          "to_node": { "type": "string" },
+          "method": { "type": "string" }
+        },
+        "required": ["scene", "from_node", "signal", "to_node", "method"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_project",
+      "description": "在编辑器内运行主场景（游戏）。运行后可用 logs_tail 读日志、screenshot 截图。实机验证项：移动端 in-editor 运行。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "stop_project",
+      "description": "停止正在运行的游戏。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "logs_tail",
+      "description": "读取最近 N 行运行日志（游戏日志写文件 + 引擎标准输出拼接）。MVP 主路径：项目开启 file_logging 后的日志文件。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lines": { "type": "integer", "default": 50 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "screenshot",
+      "description": "截取当前编辑器视口保存为 PNG；inline=true 时同时返回 base64（给 LLM 看画面用，token 成本高，默认 false）。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "inline": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

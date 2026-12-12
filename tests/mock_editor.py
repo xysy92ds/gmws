@@ -1,0 +1,238 @@
+"""GMWS mock 服务器：与设备侧（addons/gmws_mcp）同一套 JSON-RPC 2.0 MCP 子集。
+
+内存模型：projects / scenes / logs / running。用途：
+- 离线 E2E 测试（AGENTS.md B4：测试不依赖真机）
+- 协议参考实现（帧、方法、错误语义与设备侧逐条对齐）
+"""
+from __future__ import annotations
+
+import base64
+import json
+import socket
+import threading
+from typing import Any, Optional
+
+from gmws_agent.mcp_client import frame_decode, frame_encode
+
+#: 1x1 透明 PNG（screenshot 工具的 mock 产物）
+PNG_1PX = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAADCBN/6"
+    "AAAAFElEQVR42mM4U5uhgQAAhRU5jYdEHf8AAAAASUVORK5CYII="
+)
+
+TOOLS: list[dict] = [
+    {"name": n, "description": n, "inputSchema": {"type": "object", "properties": {}}}
+    for n in [
+        "editor_status", "project_new", "project_open", "file_read", "file_write",
+        "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
+        "run_project", "stop_project", "logs_tail", "screenshot",
+    ]
+]
+
+
+class MockGodot:
+    """内存版 Godot 编辑器 + MCP 服务（语义对齐 tools.gd，简化但同形）。"""
+
+    def __init__(self) -> None:
+        self.projects: dict[str, dict[str, str]] = {}
+        self.current: Optional[str] = None
+        self.scenes: dict[str, dict] = {}
+        self.running = False
+        self.logs: list[str] = []
+        self.uptime_s = 0.0
+        self._sock: Optional[socket.socket] = None
+        self._thread: Optional[threading.Thread] = None
+        self.port = 0
+
+    # ---- 状态操作（工具实现）----
+
+    def _projects_root(self) -> str:
+        return "<mock-projects>"
+
+    def editor_status(self) -> str:
+        return (
+            f"godot=mock project={self.current or '-'} "
+            f"mcp=tcp://127.0.0.1:{self.port} running={self.running} log_lines={len(self.logs)}"
+        )
+
+    def project_new(self, name: str, title: str = "") -> str:
+        if not name or not all(c.isalnum() or c in "_-" for c in name):
+            raise ValueError("project_new: name 缺失或含非法字符")
+        self.projects[name] = {
+            "project.godot": f"config/name=\"{title or name}\"\n",
+            ".gitignore": ".godot/\n",
+            "icon.svg": "<svg/>",
+            "main.tscn": "[gd_scene format=3]\n",
+            "main.gd": "extends Node\n",
+        }
+        self.scenes = {}
+        return f"project \"{name}\" created at {self._projects_root()}/{name} (5 files)"
+
+    def project_open(self, name: str) -> str:
+        if name not in self.projects:
+            raise ValueError(f"project_open: 项目 {name} 不存在（先 project_new）")
+        self.current = name
+        return f"mock editor switched to project {name}"
+
+    def file_read(self, path: str) -> str:
+        if not path:
+            raise ValueError("file_read: 缺 path")
+        files = self.projects.get(self.current or "", {})
+        rel = path[6:] if path.startswith("res://") else path
+        if rel not in files:
+            raise ValueError(f"file_read: 打不开 {path}")
+        return files[rel]
+
+    def file_write(self, path: str = "", content: str = "", create_dirs: bool = True) -> str:
+        if not path:
+            raise ValueError("file_write: 缺 path")
+        self.projects.setdefault(self.current or "", {})[
+            path[6:] if path.startswith("res://") else path
+        ] = content
+        return f"wrote {len(content)} bytes to {path}"
+
+    def scene_new(self, name: str, root_type: str = "Node") -> str:
+        if not name:
+            raise ValueError("scene_new: 缺 name")
+        if not name.endswith(".tscn"):
+            name += ".tscn"
+        key = name if name.startswith("res://") else "res://" + name
+        self.scenes[key] = {"root": root_type, "nodes": {}, "connections": []}
+        return f"created {key} (root {root_type})"
+
+    def _get_scene(self, scene: str) -> dict:
+        key = scene if scene.startswith("res://") else "res://" + scene
+        if key not in self.scenes:
+            raise ValueError(f"场景加载失败 {key}")
+        return self.scenes[key]
+
+    def scene_add_node(self, scene: str, node_name: str, node_type: str = "Node", parent: str = "") -> str:
+        sc = self._get_scene(scene)
+        if not node_name:
+            raise ValueError("scene_add_node: 缺 node_name")
+        full = f"{parent}/{node_name}" if parent else node_name
+        sc["nodes"][full] = {"type": node_type, "props": {}}
+        return f"added {node_name}({node_type}) under {parent or 'root'} in {scene}"
+
+    def scene_set_prop(self, scene: str, node_path: str, property: str, value: Any) -> str:
+        sc = self._get_scene(scene)
+        node = sc["nodes"].get(node_path)
+        if node is None:
+            raise ValueError(f"scene_set_prop: 节点不存在 {node_path}")
+        node["props"][property] = value
+        return f"set {node_path}.{property} = {json.dumps(value, ensure_ascii=False)} in {scene}"
+
+    def scene_connect_signal(self, scene: str, from_node: str, signal: str, to_node: str, method: str) -> str:
+        sc = self._get_scene(scene)
+        for p in (from_node, to_node):
+            if p not in sc["nodes"]:
+                raise ValueError(f"scene_connect_signal: 节点缺失 {p}")
+        sc["connections"].append((from_node, signal, to_node, method))
+        return f"connected {from_node}.{signal} -> {to_node}.{method} in {scene}"
+
+    def run_project(self) -> str:
+        self.running = True
+        self.logs.append("[RUN] main scene started")
+        return "main scene started (mock run)"
+
+    def stop_project(self) -> str:
+        self.running = False
+        self.logs.append("[STOP] game stopped")
+        return "game stopped"
+
+    def logs_tail(self, lines: int = 50) -> str:
+        if not self.logs:
+            raise ValueError("logs_tail: 无日志（游戏未运行过）")
+        return "\n".join(self.logs[-max(1, lines):])
+
+    def screenshot(self, inline: bool = False) -> tuple[str, list[str]]:
+        extra = [PNG_1PX.decode("ascii")] if inline else []
+        return "saved user://gmws_screenshot.png (1x1)", extra
+
+    # ---- JSON-RPC 分发（与设备侧同形；工具名 == 实例方法名）----
+
+    def dispatch(self, method: str, params: dict) -> Any:
+        if method == "initialize":
+            return {
+                "protocolVersion": "2025-03-26",
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": "gmws-mcp", "version": "0.1.0"},
+            }
+        if method == "tools/list":
+            return {"tools": [dict(t) for t in TOOLS]}
+        if method == "tools/call":
+            name = str(params.get("name", ""))
+            args = params.get("arguments") or {}
+            if not isinstance(args, dict):
+                args = {}
+            if name not in {t["name"] for t in TOOLS} or not hasattr(self, name):
+                return {"content": [{"type": "text", "text": f"unknown tool: {name}"}], "isError": True}
+            out = getattr(self, name)(**args)
+            if isinstance(out, tuple):
+                text, extra = out
+            else:
+                text, extra = out, []
+            content = [{"type": "text", "text": text}] + [
+                {"type": "text", "text": e} for e in extra
+            ]
+            return {"content": content, "isError": False}
+        raise KeyError(f"unknown method: {method}")
+
+    # ---- TCP 服务 ----
+
+    def start(self, port: int = 0) -> int:
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._sock.bind(("127.0.0.1", port))
+        self._sock.listen(1)
+        self.port = self._sock.getsockname()[1]
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+        return self.port
+
+    def stop(self) -> None:
+        if self._thread:
+            self._sock.close()
+            self._thread.join(timeout=2)
+            self._thread = None
+            self._sock = None
+
+    def _serve(self) -> None:
+        assert self._sock is not None
+        while True:
+            try:
+                conn, _ = self._sock.accept()
+            except OSError:
+                return
+            with conn:
+                buf = b""
+                while True:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                    while True:
+                        msg, rest = frame_decode(buf)
+                        if msg is None:
+                            buf = rest
+                            break
+                        buf = rest
+                        self._handle(conn, msg)
+
+    def _handle(self, conn: socket.socket, msg: Any) -> None:
+        if not isinstance(msg, dict):
+            conn.sendall(frame_encode({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "invalid JSON frame"}}))
+            return
+        mid, method = msg.get("id"), str(msg.get("method", ""))
+        params = msg.get("params") or {}
+        if not isinstance(params, dict):
+            params = {}
+        try:
+            result = self.dispatch(method, params)
+            conn.sendall(frame_encode({"jsonrpc": "2.0", "id": mid, "result": result}))
+        except KeyError as e:
+            conn.sendall(frame_encode({"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": str(e).split(": ", 1)[-1]}}))
+        except ValueError as e:  # 工具层失败 → MCP isError 语义（不断帧）
+            conn.sendall(frame_encode({"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": str(e)}], "isError": True}}))
+        except Exception as e:  # noqa: BLE001
+            conn.sendall(frame_encode({"jsonrpc": "2.0", "id": mid, "error": {"code": -32603, "message": f"internal: {e}"}}))
