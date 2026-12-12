@@ -51,7 +51,9 @@
 
 - 在 dsh-go 的终端 / 同机终端里跑：
   `cd cloud/agent && python3 -m gmws_agent --check`
-- 输出 `editor_status`（能读到编辑器状态）即通；跑任务示例：`python3 -m gmws_agent "做一个会跳的小球"`。
+- M2 实机验收（V7 运行/停止、V8 日志、V9 截图，一条命令）：
+  `cd <仓库根> && PYTHONPATH=cloud/agent python3 ci/m2_accept.py`
+- 跑任务示例：`cd cloud/agent && python3 -m gmws_agent "做一个会跳的小球"`。
 
 ## 故障排查
 
