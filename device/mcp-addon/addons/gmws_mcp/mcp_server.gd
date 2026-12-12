@@ -2,18 +2,25 @@
 class_name GmwsMcpServer
 extends Node
 ## GMWS 设备侧 MCP 服务：TCP + 4B 大端长度前缀 + UTF-8 JSON（JSON-RPC 2.0 的 MCP tools 子集）。
-## 单连接独占（ADR-004）；帧协议三方一致（cloud/agent、tests/mock_editor.py），schema 单一真相源
-## 为仓库根 schemas/gmws_tools.json（本目录内嵌一份，CI 字节级同步校验）。
+## 单连接独占（ADR-004）；帧协议三方一致（cloud/agent、tests/mock_editor.py），
+## schema 单一真相源为仓库根 schemas/gmws_tools.json（本目录内嵌一份，CI 字节级同步校验）。
+##
+## 版本自适应传输（ADR-009）：
+## - Godot 4.8 起网络类重写：TCPServer + StreamPeerTCP（get_data 返回 [err, bytes] 数组，
+##   无 close()，用 disconnect_from_host）；
+## - Godot ≤4.7：PacketPeerTCP（get_data(dest, len) 返回 int，有 close()）。
+## 运行时按 ClassDB.class_exists("TCPServer") 选择，两种版本行为一致。
 
 const PROTOCOL_VERSION := "2025-03-26"
 const SERVER_NAME := "gmws-mcp"
 const SERVER_VERSION := "0.1.0"
 const DEFAULT_PORT := 8765
 
-var _sock: PacketPeerTCP
-var _client: PacketPeerTCP
+var _server = null   # TCPServer (4.8+) 或 PacketPeerTCP (<=4.7)
+var _client = null   # StreamPeerTCP (4.8+) 或 PacketPeerTCP (<=4.7)
 var _rx := PackedByteArray()
 var _tools: GmwsTools
+var _is_v48 := false
 var _started := false
 var _start_ms := 0
 var _port := DEFAULT_PORT
@@ -23,11 +30,16 @@ func start(port: int = DEFAULT_PORT) -> Error:
 	if _started:
 		return OK
 	_port = port
-	_sock = PacketPeerTCP.new()
-	var err := _sock.listen(port)
-	if err != OK:
-		_sock = null
-		return err
+	_is_v48 = ClassDB.class_exists("TCPServer")
+	if _is_v48:
+		_server = ClassDB.instantiate("TCPServer")
+	else:
+		_server = PacketPeerTCP.new()
+	var err = _server.listen(port)
+	if int(err) != 0:
+		push_error("[gmws-mcp] listen(%d) failed: %s" % [port, str(err)])
+		_server = null
+		return int(err)
 	_tools = GmwsTools.new()
 	_tools.configure(_port, Time.get_ticks_msec())
 	_start_ms = Time.get_ticks_msec()
@@ -37,27 +49,72 @@ func start(port: int = DEFAULT_PORT) -> Error:
 
 func stop() -> void:
 	_started = false
-	if _client:
-		_client.close()
+	if _client != null:
+		_close_client()
 		_client = null
-	if _sock:
-		_sock.close()
-		_sock = null
+	if _server != null:
+		if _is_v48:
+			_server.stop()
+		else:
+			_server.close()
+		_server = null
+
+
+func _close_client() -> void:
+	if _client == null:
+		return
+	if _is_v48:
+		_client.disconnect_from_host()
+	else:
+		_client.close()
 
 
 func _process(_delta: float) -> void:
-	if not _started or _sock == null:
+	if not _started or _server == null:
 		return
-	if _sock.get_available_connection_count() > 0:
-		var incoming := _sock.get_available_connection()
-		if _client:
-			_client.close()
+	if _is_v48:
+		_pump_v48()
+	else:
+		_pump_legacy()
+
+
+func _pump_v48() -> void:
+	if _client == null:
+		if _server.is_connection_available():
+			_client = _server.take_connection()
+			print("[gmws-mcp] client connected (v48 transport)")
+			_rx = PackedByteArray()
+			return
+		return
+	# 连接断开检测（StreamPeerTCP 无 close()，用 get_status）
+	if int(_client.get_status()) != 2:  # 2 = CONNECTED（4.8 Status 枚举）
+		_client = null
+		_rx = PackedByteArray()
+		return
+	var avail := int(_client.get_available_bytes())
+	if avail > 0:
+		var g: Array = _client.get_data(avail)
+		if int(g[0]) == 0:
+			_rx.append_array(g[1])
+			_process_frames()
+
+
+func _pump_legacy() -> void:
+	if _server.get_available_connection_count() > 0:
+		var incoming := _server.get_available_connection()
+		if _client != null:
+			_close_client()
 		_client = incoming
-		print("[gmws-mcp] client connected")
-	if _client and _client.get_available_bytes() > 0:
+		_rx = PackedByteArray()
+		print("[gmws-mcp] client connected (legacy transport)")
+		return
+	if _client != null:
+		if int(_client.get_status()) != 2:  # 旧版 PacketPeerTCP Status：2 = CONNECTED
+			_client = null
+			_rx = PackedByteArray()
+			return
 		var got := _client.get_data(_rx, 65536)
-		if got > 0:
-			_rx.append_array(got)
+		if int(got) > 0:
 			_process_frames()
 
 
@@ -91,7 +148,7 @@ func _handle(msg: Dictionary) -> void:
 		"tools/list":
 			resp = {"jsonrpc": "2.0", "id": mid, "result": {"tools": _tools.schemas()}}
 		"tools/call":
-			var r := _tools.call(str(params.get("name", "")), params.get("arguments", {}))
+			var r := _tools.invoke(str(params.get("name", "")), params.get("arguments", {}))
 			if typeof(r) != TYPE_DICTIONARY:
 				r = {"ok": false, "error": "internal: bad tool result"}
 			if r.get("ok", false):
@@ -120,4 +177,9 @@ func _send(obj: Dictionary) -> void:
 		payload.size() & 0xFF,
 	])
 	out.append_array(payload)
-	_client.put_data(out)
+	if _is_v48:
+		var pr: Array = _client.put_data(out)  # [err, sent]
+		if int(pr[0]) != 0:
+			push_warning("[gmws-mcp] put_data err=%s" % str(pr[0]))
+	else:
+		_client.put_data(out)
