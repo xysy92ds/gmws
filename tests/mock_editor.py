@@ -25,7 +25,7 @@ TOOLS: list[dict] = [
     for n in [
         "editor_status", "project_new", "project_open", "file_read", "file_write",
         "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
-        "run_project", "stop_project", "logs_tail", "screenshot",
+        "run_project", "stop_project", "logs_tail", "screenshot", "asset_import",
     ]
 ]
 
@@ -144,6 +144,16 @@ class MockGodot:
         if not self.logs:
             raise ValueError("logs_tail: 无日志（游戏未运行过）")
         return "\n".join(self.logs[-max(1, lines):])
+
+    def asset_import(self, source: str = "", dest: str = "", overwrite: bool = True) -> str:
+        if not source or not source.startswith("/"):
+            raise ValueError("asset_import: source 需绝对路径")
+        if not dest:
+            dest = "res://assets/" + source.rsplit("/", 1)[-1]
+        if not dest.startswith("res://"):
+            dest = "res://" + dest
+        self.assets[dest] = f"<mock-asset {source}>"
+        return f"imported {source} -> {dest}"
 
     def screenshot(self, inline: bool = False) -> tuple[str, list[str]]:
         extra = [PNG_1PX.decode("ascii")] if inline else []

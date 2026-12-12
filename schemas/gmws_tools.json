@@ -5,7 +5,11 @@
     "transport": "tcp",
     "framing": "4-byte big-endian length prefix + UTF-8 JSON (JSON-RPC 2.0 messages)",
     "default_port": 8765,
-    "mcp_methods": ["initialize", "tools/list", "tools/call"],
+    "mcp_methods": [
+      "initialize",
+      "tools/list",
+      "tools/call"
+    ],
     "note": "MCP tools 子集。设备侧（addons/gmws_mcp/gmws_tools.json）与本文件逐字节一致，CI 有同步校验（tests/test_schema_sync.py）。"
   },
   "tools": [
@@ -24,10 +28,18 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "description": "项目目录名，仅字母数字与 _ -" },
-          "title": { "type": "string", "description": "显示名称（config/name），缺省同 name" }
+          "name": {
+            "type": "string",
+            "description": "项目目录名，仅字母数字与 _ -"
+          },
+          "title": {
+            "type": "string",
+            "description": "显示名称（config/name），缺省同 name"
+          }
         },
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "additionalProperties": false
       }
     },
@@ -37,9 +49,14 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "description": "项目目录名（project_new 的 name）" }
+          "name": {
+            "type": "string",
+            "description": "项目目录名（project_new 的 name）"
+          }
         },
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "additionalProperties": false
       }
     },
@@ -49,9 +66,14 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "path": { "type": "string", "description": "res://xxx.gd 或绝对路径" }
+          "path": {
+            "type": "string",
+            "description": "res://xxx.gd 或绝对路径"
+          }
         },
-        "required": ["path"],
+        "required": [
+          "path"
+        ],
         "additionalProperties": false
       }
     },
@@ -61,11 +83,22 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "path": { "type": "string" },
-          "content": { "type": "string", "description": "完整文件内容（覆盖写）" },
-          "create_dirs": { "type": "boolean", "default": true }
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "description": "完整文件内容（覆盖写）"
+          },
+          "create_dirs": {
+            "type": "boolean",
+            "default": true
+          }
         },
-        "required": ["path", "content"],
+        "required": [
+          "path",
+          "content"
+        ],
         "additionalProperties": false
       }
     },
@@ -75,10 +108,19 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "description": "如 ball.tscn（可带 res:// 前缀或相对 res:// 的路径）" },
-          "root_type": { "type": "string", "default": "Node", "description": "根节点类型：Node/Node2D/Control/..." }
+          "name": {
+            "type": "string",
+            "description": "如 ball.tscn（可带 res:// 前缀或相对 res:// 的路径）"
+          },
+          "root_type": {
+            "type": "string",
+            "default": "Node",
+            "description": "根节点类型：Node/Node2D/Control/..."
+          }
         },
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "additionalProperties": false
       }
     },
@@ -88,12 +130,26 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "scene": { "type": "string" },
-          "node_name": { "type": "string" },
-          "node_type": { "type": "string", "description": "Godot 类名，如 Sprite2D / Label / Timer" },
-          "parent": { "type": "string", "description": "父节点路径（相对场景根），缺省为根节点" }
+          "scene": {
+            "type": "string"
+          },
+          "node_name": {
+            "type": "string"
+          },
+          "node_type": {
+            "type": "string",
+            "description": "Godot 类名，如 Sprite2D / Label / Timer"
+          },
+          "parent": {
+            "type": "string",
+            "description": "父节点路径（相对场景根），缺省为根节点"
+          }
         },
-        "required": ["scene", "node_name", "node_type"],
+        "required": [
+          "scene",
+          "node_name",
+          "node_type"
+        ],
         "additionalProperties": false
       }
     },
@@ -103,12 +159,26 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "scene": { "type": "string" },
-          "node_path": { "type": "string", "description": "相对场景根，如 Sprite2D/texture" },
-          "property": { "type": "string" },
-          "value": { "description": "JSON 值：number / string / boolean / array" }
+          "scene": {
+            "type": "string"
+          },
+          "node_path": {
+            "type": "string",
+            "description": "相对场景根，如 Sprite2D/texture"
+          },
+          "property": {
+            "type": "string"
+          },
+          "value": {
+            "description": "JSON 值：number / string / boolean / array"
+          }
         },
-        "required": ["scene", "node_path", "property", "value"],
+        "required": [
+          "scene",
+          "node_path",
+          "property",
+          "value"
+        ],
         "additionalProperties": false
       }
     },
@@ -118,13 +188,30 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "scene": { "type": "string" },
-          "from_node": { "type": "string" },
-          "signal": { "type": "string", "description": "如 timer_timeout / body_entered" },
-          "to_node": { "type": "string" },
-          "method": { "type": "string" }
+          "scene": {
+            "type": "string"
+          },
+          "from_node": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string",
+            "description": "如 timer_timeout / body_entered"
+          },
+          "to_node": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          }
         },
-        "required": ["scene", "from_node", "signal", "to_node", "method"],
+        "required": [
+          "scene",
+          "from_node",
+          "signal",
+          "to_node",
+          "method"
+        ],
         "additionalProperties": false
       }
     },
@@ -152,7 +239,10 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "lines": { "type": "integer", "default": 50 }
+          "lines": {
+            "type": "integer",
+            "default": 50
+          }
         },
         "additionalProperties": false
       }
@@ -163,8 +253,36 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "inline": { "type": "boolean", "default": false }
+          "inline": {
+            "type": "boolean",
+            "default": false
+          }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asset_import",
+      "description": "导入二进制/文本素材到工程：从手机存储绝对路径（/sdcard/...）复制到 res:// 目标路径并触发编辑器导入扫描。图片/音频/模型/字体等都能导。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "源文件绝对路径，如 /sdcard/Download/ball.png"
+          },
+          "dest": {
+            "type": "string",
+            "description": "res:// 目标路径，缺省 res://assets/<文件名>"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "source"
+        ],
         "additionalProperties": false
       }
     }

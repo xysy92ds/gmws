@@ -77,6 +77,8 @@ func invoke(name: String, args: Variant) -> Dictionary:
 			return _logs_tail(a)
 		"screenshot":
 			return _screenshot(a)
+		"asset_import":
+			return _asset_import(a)
 		_:
 			return _fail("unknown tool: %s" % name)
 
@@ -355,6 +357,12 @@ func _coerce_prop(current: Variant, v: Variant) -> Variant:
 			return Vector3(float(v["x"]), float(v["y"]), float(v["z"]))
 		if typeof(current) == TYPE_COLOR and v.has("r") and v.has("g") and v.has("b"):
 			return Color(float(v["r"]), float(v["g"]), float(v["b"]), float(v.get("a", 1.0)))
+	if typeof(v) == TYPE_STRING and str(v).begins_with("res://"):
+		# 属性是资源（Texture2D/AudioStream/Font/PackedScene...）时，字符串路径 → 加载资源
+		if current == null or current is Resource:
+			var r = load(str(v))
+			if r != null:
+				return r
 	if typeof(v) == TYPE_ARRAY:
 		if typeof(current) == TYPE_VECTOR2 and v.size() >= 2:
 			return Vector2(float(v[0]), float(v[1]))
@@ -476,3 +484,37 @@ func _screenshot(a: Dictionary) -> Dictionary:
 	if bool(a.get("inline", false)):
 		r["extra"] = [Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(path))]
 	return r
+
+
+func _asset_import(a: Dictionary) -> Dictionary:
+	var src := str(a.get("source", ""))
+	if src == "" or not src.begins_with("/"):
+		return _fail("asset_import: source 需绝对路径（如 /sdcard/Download/ball.png）")
+	if not FileAccess.file_exists(src):
+		return _fail("asset_import: 源文件不存在 %s" % src)
+	var dest := str(a.get("dest", ""))
+	if dest == "":
+		dest = "res://assets/" + src.get_file()
+	if not dest.begins_with("res://"):
+		dest = "res://" + dest
+	var ab := _res_abs(dest)
+	DirAccess.make_dir_recursive_absolute(ab.get_base_dir())
+	if not bool(a.get("overwrite", true)) and FileAccess.file_exists(ab):
+		return _fail("asset_import: 目标已存在（overwrite=false）%s" % dest)
+	var f := FileAccess.open(src, FileAccess.READ)
+	if f == null:
+		return _fail("asset_import: 打不开源文件 %s（存储权限？）" % src)
+	var data: PackedByteArray = f.get_buffer(f.get_length())
+	f.close()
+	var w := FileAccess.open(ab, FileAccess.WRITE)
+	if w == null:
+		return _fail("asset_import: 写目标失败 %s" % dest)
+	w.store_buffer(data)
+	w.close()
+	# 触发编辑器导入扫描（新素材生成 .import 并进入资源系统）
+	var ed := _editor()
+	if ed != null and ed.has_method("get_resource_filesystem"):
+		var fs = ed.call("get_resource_filesystem")
+		if fs != null and fs.has_method("scan"):
+			fs.call("scan")
+	return _ok("imported %s -> %s (%d bytes)" % [src, dest, data.size()])

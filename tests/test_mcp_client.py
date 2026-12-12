@@ -7,7 +7,7 @@ from tests.mock_editor import MockGodot
 SCHEMA_NAMES = [
     "editor_status", "project_new", "project_open", "file_read", "file_write",
     "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
-    "run_project", "stop_project", "logs_tail", "screenshot",
+    "run_project", "stop_project", "logs_tail", "screenshot", "asset_import",
 ]
 
 
