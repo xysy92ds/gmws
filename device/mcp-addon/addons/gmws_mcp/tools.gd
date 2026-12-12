@@ -106,6 +106,8 @@ func _project_root_abs() -> String:
 func _res_abs(p: String) -> String:
 	if p.begins_with("res://"):
 		return ProjectSettings.globalize_path(p)
+	if p.begins_with("/"):
+		return p  # 绝对路径直通（E2E 发现：曾拼接到工程根导致打不开）
 	return _project_root_abs().path_join(p)
 
 
@@ -140,13 +142,13 @@ func _editor_status() -> Dictionary:
 	var vs := str(v.get("string", "?")) if typeof(v) == TYPE_DICTIONARY else str(v)
 	var r := _ok("godot=%s project=%s mcp=tcp://127.0.0.1:%d uptime=%.1fs running=%s" % [
 		vs,
-		str(ProjectSettings.get_setting("application/config/name", "?")),
+		str(ProjectSettings.get_setting("application/config/name", "")) if str(ProjectSettings.get_setting("application/config/name", "")) != "" else "?",
 		_mcp_port,
 		(Time.get_ticks_msec() - _start_ms) / 1000.0,
 		str(_game_running)])
 	r["detail"] = {
 		"godot_version": vs,
-		"project_name": str(ProjectSettings.get_setting("application/config/name", "?")),
+		"project_name": str(ProjectSettings.get_setting("application/config/name", "")) if str(ProjectSettings.get_setting("application/config/name", "")) != "" else "?",
 		"project_dir": _project_root_abs(),
 		"mcp_port": _mcp_port,
 		"uptime_s": (Time.get_ticks_msec() - _start_ms) / 1000.0,
@@ -270,7 +272,8 @@ func _scene_new(a: Dictionary) -> Dictionary:
 
 
 func _load_scene(ab: String) -> PackedScene:
-	var ps: PackedScene = load(ab)
+	# CACHE_MODE_IGNORE：同名场景刚被本工具写盘后，绕过 ResourceLoader 缓存读新内容（E2E 发现）
+	var ps: PackedScene = ResourceLoader.load(ab, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE)
 	if ps == null:
 		push_warning("[gmws-mcp] load(%s) 失败" % ab)
 	return ps
@@ -308,6 +311,7 @@ func _scene_add_node(a: Dictionary) -> Dictionary:
 	var n := obj as Node
 	n.set_name(nname)
 	par.add_child(n)
+	n.owner = root  # 关键：PackedScene.pack 只打包 owner 链上的节点（E2E 发现：否则子节点不落盘）
 	var err := _save_scene(root, ab)
 	if err != OK:
 		return _fail("scene_add_node: 保存失败 (err %d)" % err)
@@ -327,7 +331,7 @@ func _scene_set_prop(a: Dictionary) -> Dictionary:
 		root.free()
 		return _fail("scene_set_prop: 节点不存在 %s" % node_path)
 	# 4.8 起 Object.set() 返回 void（不再返回 Error）；设置后用 get() 回读校验（V6）
-	node.set(prop, a.get("value"))
+	node.set(prop, _coerce_prop(node.get(prop), a.get("value")))
 	if node.get(prop) == null and a.get("value") != null:
 		root.free()
 		return _fail("scene_set_prop: 属性 %s.%s 不存在（V6）" % [node_path, prop])
@@ -335,6 +339,24 @@ func _scene_set_prop(a: Dictionary) -> Dictionary:
 	if err != OK:
 		return _fail("scene_set_prop: 保存失败 (err %d)" % err)
 	return _ok("set %s.%s = %s in %s" % [node_path, prop, JSON.stringify(a.get("value")), _to_res(ab)])
+
+
+func _coerce_prop(current: Variant, v: Variant) -> Variant:
+	if typeof(v) == TYPE_DICTIONARY:
+		if typeof(current) == TYPE_VECTOR2 and v.has("x") and v.has("y"):
+			return Vector2(float(v["x"]), float(v["y"]))
+		if typeof(current) == TYPE_VECTOR3 and v.has("x") and v.has("y") and v.has("z"):
+			return Vector3(float(v["x"]), float(v["y"]), float(v["z"]))
+		if typeof(current) == TYPE_COLOR and v.has("r") and v.has("g") and v.has("b"):
+			return Color(float(v["r"]), float(v["g"]), float(v["b"]), float(v.get("a", 1.0)))
+	if typeof(v) == TYPE_ARRAY:
+		if typeof(current) == TYPE_VECTOR2 and v.size() >= 2:
+			return Vector2(float(v[0]), float(v[1]))
+		if typeof(current) == TYPE_VECTOR3 and v.size() >= 3:
+			return Vector3(float(v[0]), float(v[1]), float(v[2]))
+		if typeof(current) == TYPE_COLOR and v.size() >= 3:
+			return Color(float(v[0]), float(v[1]), float(v[2]), float(v[3]) if v.size() > 3 else 1.0)
+	return v
 
 
 func _scene_connect_signal(a: Dictionary) -> Dictionary:
@@ -352,7 +374,7 @@ func _scene_connect_signal(a: Dictionary) -> Dictionary:
 	if src == null or dst == null:
 		root.free()
 		return _fail("scene_connect_signal: 节点缺失 from=%s to=%s" % [from, to])
-	var errc := src.connect(sig, Callable(dst, method))
+	var errc := src.connect(sig, Callable(dst, method), CONNECT_PERSIST)  # 必须带 PERSIST，否则 pack 不落盘（E2E 发现）
 	if errc != OK:
 		root.free()
 		return _fail("scene_connect_signal: 连接失败 %s.%s -> %s.%s (err %d)" % [from, sig, to, method, errc])
