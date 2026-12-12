@@ -41,7 +41,7 @@
 | `device/editor/` | 官方 Godot Android 编辑器 + GABE 下载脚本（URL 已验证） |
 | `device/mcp-addon/` | GMWS MCP 插件（GDScript，装进编辑器工程，起 TCP 服务） |
 | `cloud/agent/` | Agent 循环（纯 Python 标准库；OpenAI 兼容 LLM 接口，支持多 key 池） |
-| `schemas/gmws_tools.json` | **协议单一真相源**（14 个工具，CI 同步校验） |
+| `schemas/gmws_tools.json` | **协议单一真相源**（16 个工具，CI 同步校验） |
 | `tests/` | mock 编辑器 + E2E，不依赖真机，<1 分钟跑完 |
 | `docs/` | PLAN / ARCHITECTURE / MCP-TOOLS / DSH-INTEGRATION / ROADMAP / **M1-PHONE-SETUP** / **DEMO-RESULTS** / **RESEARCH-DEBUG-HOTRELOAD** |
 | `examples/hello-world/` | `project_new` 应产出的参考项目 |

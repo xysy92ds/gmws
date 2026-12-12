@@ -1,6 +1,6 @@
 # GMWS 协议与工具规范（MCP-TOOLS）
 
-> 单一真相源：`schemas/gmws_tools.json`（14 工具）。本文档与其同步（CI 校验名称集合一致）。
+> 单一真相源：`schemas/gmws_tools.json`（16 工具）。本文档与其同步（CI 校验名称集合一致）。
 > 实机验证结果按 docs/PLAN.md 清单（V1–V12）回填到各工具条目。
 
 ## 1. 传输与帧
@@ -22,7 +22,7 @@
 - 工具执行失败 → `result` 带 `isError:true`，text 为可读原因（MCP 语义，不断帧）。
 - 未知方法 / 帧解析失败 → JSON-RPC `error`（code -32601 / -32700）。
 
-## 2. 工具表（14）
+## 2. 工具表（16）
 
 | # | 工具 | 参数 | 返回（text 摘要） | 实机验证 |
 |---|---|---|---|---|
@@ -40,6 +40,8 @@
 | 12 | `logs_tail` | `lines?=50` | 最近 N 行日志 | V8 |
 | 13 | `screenshot` | `inline?=false` | PNG 路径（+base64） | V9 |
 | 14 | `asset_import` | `source`(绝对路径), `dest?`, `overwrite?=true` | 复制素材到 res:// 并触发导入扫描 | M2 已验（复制/落盘），图片/音频/模型通用 |
+| 15 | `file_delete` | `path`（仅 res://） | 删文件 + 清理 .uid/.import + 扫描 | 防误删：仅允许 res:// |
+| 16 | `scene_remove_node` | `scene`, `node_path` | 删节点并保存 .tscn | 不允许删根节点 |
 
 ## 3. 各工具实现要点（设备侧）
 
