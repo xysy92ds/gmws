@@ -83,6 +83,10 @@ func invoke(name: String, args: Variant) -> Dictionary:
 			return _file_delete(a)
 		"scene_remove_node":
 			return _scene_remove_node(a)
+		"scene_inspect":
+			return _scene_inspect(a)
+		"file_list":
+			return _file_list(a)
 		_:
 			return _fail("unknown tool: %s" % name)
 
@@ -566,3 +570,58 @@ func _scene_remove_node(a: Dictionary) -> Dictionary:
 	if err != OK:
 		return _fail("scene_remove_node: 保存失败 (err %d)" % err)
 	return _ok("removed %s from %s" % [node_path, _to_res(ab)])
+
+
+func _scene_inspect(a: Dictionary) -> Dictionary:
+	var ab := _res_abs(str(a.get("scene", "")))
+	var ps := _load_scene(ab)
+	if ps == null:
+		return _fail("scene_inspect: 场景加载失败 %s" % str(a.get("scene", "")))
+	var root := ps.instantiate()
+	var lines: Array = []
+	_dump_tree(root, root, lines, 0)
+	root.free()
+	return _ok("\n".join(lines))
+
+
+func _dump_tree(node: Node, root: Node, out: Array, depth: int) -> void:
+	var path := "." if node == root else str(root.get_path_to(node))
+	var extra := ""
+	if node is Node2D:
+		extra = " pos=%s" % str((node as Node2D).position)
+	elif node is Control:
+		extra = " rect=%s" % str((node as Control).get_rect())
+	elif node is Label:
+		extra = " text=%s" % (node as Label).text
+	out.append("%s%s [%s]%s" % ["  ".repeat(depth), node.name, node.get_class(), extra])
+	for c in node.get_children():
+		_dump_tree(c, root, out, depth + 1)
+
+
+func _file_list(a: Dictionary) -> Dictionary:
+	var dir := str(a.get("dir", "res://"))
+	if not dir.ends_with("/"):
+		dir += "/"
+	var out: Array = []
+	_scan_dir(dir, out, 0)
+	if out.is_empty():
+		return _ok("(空)")
+	return _ok("\n".join(out))
+
+
+func _scan_dir(dir: String, out: Array, depth: int) -> void:
+	if depth > 6:
+		return
+	var d := DirAccess.open(dir)
+	if d == null:
+		return
+	for f in d.get_files():
+		var fn := str(f)
+		if fn.ends_with(".import"):
+			continue
+		out.append(dir + fn)
+	for sub in d.get_directories():
+		var sn := str(sub)
+		if sn == ".godot" or sn.begins_with("."):
+			continue
+		_scan_dir(dir + sn + "/", out, depth + 1)

@@ -21,9 +21,9 @@ class TestSchemaSync(unittest.TestCase):
 
     def test_root_schema_shape(self):
         tools = self.root_schema["tools"]
-        self.assertEqual(len(tools), 16)
+        self.assertEqual(len(tools), 18)
         names = [t["name"] for t in tools]
-        self.assertEqual(len(set(names)), 16)
+        self.assertEqual(len(set(names)), 18)
         for t in tools:
             self.assertIn("description", t)
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -41,7 +41,7 @@ class TestSchemaSync(unittest.TestCase):
         from gmws_agent.llm import to_openai_tools
 
         conv = to_openai_tools(self.root_schema["tools"])
-        self.assertEqual(len(conv), 16)
+        self.assertEqual(len(conv), 18)
         for c in conv:
             self.assertEqual(c["type"], "function")
             self.assertIn("name", c["function"])

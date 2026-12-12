@@ -26,6 +26,7 @@ TOOLS: list[dict] = [
         "editor_status", "project_new", "project_open", "file_read", "file_write",
         "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
         "run_project", "stop_project", "logs_tail", "screenshot", "asset_import", "file_delete", "scene_remove_node",
+        "scene_inspect", "file_list",
     ]
 ]
 
@@ -171,6 +172,15 @@ class MockGodot:
             raise ValueError(f"scene_remove_node: 节点不存在 {node_path}")
         del sc["nodes"][node_path]
         return f"removed {node_path} from {scene}"
+
+    def scene_inspect(self, scene: str = "") -> str:
+        sc = self._get_scene(scene)
+        lines = [f"{k} [{v['type']}]" for k, v in sc["nodes"].items()]
+        return "\n".join(lines)
+
+    def file_list(self, dir: str = "res://") -> str:
+        files = self.projects.get(self.current or "", {})
+        return "\n".join(sorted(files)) or "(空)"
 
     def screenshot(self, inline: bool = False) -> tuple[str, list[str]]:
         extra = [PNG_1PX.decode("ascii")] if inline else []

@@ -9,6 +9,7 @@ SCHEMA_NAMES = [
     "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
     "run_project", "stop_project", "logs_tail", "screenshot", "asset_import",
  "file_delete", "scene_remove_node",
+ "scene_inspect", "file_list",
 ]
 
 

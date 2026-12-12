@@ -39,6 +39,7 @@ PYTHONPATH=cloud/agent python3 ci/m2_accept.py
 | 导入素材 | `asset_import(source="/sdcard/Download/x.png")` → `scene_set_prop(texture="res://assets/x.png")` |
 | 跑起来看效果 | `run_project` → 等 3s → `logs_tail` → `screenshot` → `stop_project` |
 | 改现有场景 | `file_read` / `scene_add_node` / `scene_set_prop` / `scene_connect_signal` |
+| 自检场景 | `scene_inspect(scene)` / `file_list` |
 | 删除 | `file_delete(path="res://x.gd")` / `scene_remove_node(scene, node_path)`（仅 res://，不能删根节点） |
 | 查状态 | `editor_status` |
 
