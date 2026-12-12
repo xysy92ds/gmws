@@ -45,7 +45,8 @@ func _fallback_schemas() -> Array:
 
 # ---------- dispatch ----------
 
-func call(name: String, args: Variant) -> Dictionary:
+## MCP tools/call 分发入口。函数名避开 Object.call（4.x 内置方法）→ invoke（ADR-009）。
+func invoke(name: String, args: Variant) -> Dictionary:
 	if typeof(args) != TYPE_DICTIONARY:
 		args = {}
 	var a: Dictionary = args
@@ -91,7 +92,11 @@ func _ok(s: String) -> Dictionary:
 
 
 func _editor() -> EditorInterface:
-	return EditorInterface.get_editor_interface()
+	# 4.8 起 EditorInterface.get_editor_interface() 已删除（ADR-009）：
+	# EditorInterface 本身注册为引擎单例，经 Engine.get_singleton 获取；
+	# 非编辑器环境返回 null，调用方按原逻辑走 _fail 报错路径。
+	var s: Variant = Engine.get_singleton("EditorInterface")
+	return s as EditorInterface
 
 
 func _project_root_abs() -> String:
@@ -114,9 +119,10 @@ func _to_res(ab: String) -> String:
 func _valid_dir_name(s: String) -> bool:
 	if s == "":
 		return false
+	const ALLOWED := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 	for c in s:
-		if not (c.is_ascii_lowercase_alpha() or c.is_ascii_uppercase_alpha()
-				or c.is_ascii_digit() or c == "_" or c == "-"):
+		# 4.8 起 String 无 is_ascii_alnum/lowercase_alpha（ADR-009 实证）→ 白名单字符集，跨版本稳定
+		if not ALLOWED.contains(c):
 			return false
 	return true
 
@@ -129,17 +135,18 @@ func _base_no_ext(s: String) -> String:
 # ---------- 工具实现 ----------
 
 func _editor_status() -> Dictionary:
-	var v: Variant = Engine.get_version_info()
-	var vs := String((v as Version).string if "string" in v else v)
+	var v = Engine.get_version_info()
+	# 4.8 里返回 Dictionary（不是 Version 对象）；"string" 键形如 4.8.0.stable.official.xxxx
+	var vs := str(v.get("string", "?")) if typeof(v) == TYPE_DICTIONARY else str(v)
 	var r := _ok("godot=%s project=%s mcp=tcp://127.0.0.1:%d uptime=%.1fs running=%s" % [
 		vs,
-		ProjectSettings.get_project_name(),
+		str(ProjectSettings.get_setting("application/config/name", "?")),
 		_mcp_port,
 		(Time.get_ticks_msec() - _start_ms) / 1000.0,
 		str(_game_running)])
 	r["detail"] = {
 		"godot_version": vs,
-		"project_name": ProjectSettings.get_project_name(),
+		"project_name": str(ProjectSettings.get_setting("application/config/name", "?")),
 		"project_dir": _project_root_abs(),
 		"mcp_port": _mcp_port,
 		"uptime_s": (Time.get_ticks_msec() - _start_ms) / 1000.0,
@@ -161,18 +168,18 @@ func _project_new(a: Dictionary) -> Dictionary:
 		var err := DirAccess.make_dir_recursive_absolute(pdir)
 		if err != OK:
 			return _fail("project_new: 建目录失败 %s (err %d)" % [pdir, err])
-	var icon := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"128\" height=\"128\">"
-		+ "<rect width=\"128\" height=\"128\" fill=\"#478cbf\"/><circle cx=\"64\" cy=\"64\" r=\"40\" fill=\"#fff\"/></svg>"
-	var main_scene := "[gd_scene load_steps=2 format=3]\n\n"
+	var icon := ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"128\" height=\"128\">"
+		+ "<rect width=\"128\" height=\"128\" fill=\"#478cbf\"/><circle cx=\"64\" cy=\"64\" r=\"40\" fill=\"#fff\"/></svg>")
+	var main_scene := ("[gd_scene load_steps=2 format=3]\n\n"
 		+ "[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1_main\"]\n\n"
-		+ "[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1_main\")\n"
-	var main_gd := "extends Node\n\n## GMWS 脚手架主脚本：运行后向日志写一行（logs_tail 可读）。\n"
-		+ "func _ready() -> void:\n\tprint(\"[gmws] hello from \", name)\n"
-	var project_godot := "; GMWS 脚手架（Godot 4.8，ADR-001）\n"
+		+ "[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1_main\")\n")
+	var main_gd := ("extends Node\n\n## GMWS 脚手架主脚本：运行后向日志写一行（logs_tail 可读）。\n"
+		+ "func _ready() -> void:\n\tprint(\"[gmws] hello from \", name)\n")
+	var project_godot := ("; GMWS 脚手架（Godot 4.8，ADR-001）\n"
 		+ "config/name=\"%s\"\n"
 		+ "config/description=\"GMWS project: %s\"\n\n"
 		+ "[application]\nrun/main_scene=\"res://main.tscn\"\nconfig/icon=\"res://icon.svg\"\n\n"
-		+ "[debug]\nfile_logging/enable_log_file=true\n" % [title, title]
+		+ "[debug]\nfile_logging/enable_log_file=true\n") % [title, title]
 	var files := [
 		["project.godot", project_godot],
 		[".gitignore", ".godot/\n*.import\n"],
@@ -202,7 +209,8 @@ func _project_open(a: Dictionary) -> Dictionary:
 		return _fail("project_open: 项目 %s 不存在（先 project_new）" % pdir)
 	# 重启编辑器实例加载该工程（V10：安卓上可行性待实机确认；失败不崩溃）
 	var exe := OS.get_executable_path()
-	var rc := OS.execute(exe, PackedStringArray(["--editor", "--path", pdir]), "", true)
+	var output: Array = []
+	var rc := OS.execute(exe, PackedStringArray(["--editor", "--path", pdir]), output, false)
 	if rc != 0:
 		return _fail("project_open: 自动重启失败 (rc %d)，请手动在编辑器中打开 %s（V10）" % [rc, pdir])
 	return _ok("editor restarted with project %s" % pdir)
@@ -216,12 +224,12 @@ func _file_read(a: Dictionary) -> Dictionary:
 	var f := FileAccess.open(ab, FileAccess.READ)
 	if f == null:
 		return _fail("file_read: 打不开 %s" % ab)
-	var buf := f.get_as_buffer()
+	var buf: PackedByteArray = f.get_buffer(f.get_length())
 	f.close()
 	var txt := buf.get_string_from_utf8()
 	if txt.contains("\uFFFD"):
 		var r := _ok("%s: binary (%d bytes) -> base64" % [ab, buf.size()])
-		r["detail"] = {"base64": buf.get_base64()}
+		r["detail"] = {"base64": Marshalls.raw_to_base64(buf)}
 		return r
 	return _ok(txt)
 
@@ -318,10 +326,11 @@ func _scene_set_prop(a: Dictionary) -> Dictionary:
 	if node == null:
 		root.free()
 		return _fail("scene_set_prop: 节点不存在 %s" % node_path)
-	var err2: int = node.set(prop, a.get("value"))
-	if err2 != OK:
+	# 4.8 起 Object.set() 返回 void（不再返回 Error）；设置后用 get() 回读校验（V6）
+	node.set(prop, a.get("value"))
+	if node.get(prop) == null and a.get("value") != null:
 		root.free()
-		return _fail("scene_set_prop: 属性设置失败 %s.%s (err %d, V6)" % [node_path, prop, err2])
+		return _fail("scene_set_prop: 属性 %s.%s 不存在（V6）" % [node_path, prop])
 	var err := _save_scene(root, ab)
 	if err != OK:
 		return _fail("scene_set_prop: 保存失败 (err %d)" % err)
@@ -361,10 +370,8 @@ func _run_project() -> Dictionary:
 		ed.play_main_scene()
 		_game_running = true
 		return _ok("main scene started (play_main_scene, V7)")
-	if ed.has_method("play_editor"):
-		ed.play_editor()
-		_game_running = true
-		return _ok("game started in editor (play_editor, V7)")
+	# 4.8 起 play_editor 已删除（ADR-009）：只剩 play_main_scene 入口，
+	# 其可用性仍由上面的 has_method 守卫保护（4.7 回退路径）。
 	return _fail("run_project: 无可用运行入口（API 漂移，见 docs/PLAN.md V7）")
 
 
@@ -382,9 +389,10 @@ func _stop_project() -> Dictionary:
 func _logs_tail(a: Dictionary) -> Dictionary:
 	var n := int(a.get("lines", 50))
 	var chunks: Array = []
-	# 路 1：引擎标准输出（API 存在才用，V8 探测）
-	if Engine.has_method("get_stdout"):
-		var so := str(Engine.get_stdout()).trim_suffix("\n")
+	# 路 1：引擎标准输出（4.8 无 get_stdout → 动态 call 探测，V8）
+	var eng: Object = Engine
+	if eng.has_method("get_stdout"):
+		var so := str(eng.call("get_stdout")).trim_suffix("\n")
 		if so != "":
 			chunks.append("[stdout]\n" + so)
 	# 路 2：user:// 下 file_logging 日志（MVP 扫 *.log，实际文件名待 V8 确认）
@@ -410,21 +418,25 @@ func _logs_tail(a: Dictionary) -> Dictionary:
 
 
 func _screenshot(a: Dictionary) -> Dictionary:
-	var ed := _editor()
-	if ed == null:
-		return _fail("screenshot: EditorInterface 不可用")
-	if not ed.has_method("get_root_control"):
-		return _fail("screenshot: get_root_control 不可用（V9）")
-	var root_c: Control = ed.get_root_control()
+	if _editor() == null:
+		return _fail("screenshot: EditorInterface 不可用（非编辑器环境）")
+	# 4.8 删了 EditorInterface.get_root_control，且 EditorMainLoop 类型不暴露给 GDScript；
+	# 从主循环动态取根控件（has_method 守卫，跨版本安全，V9）
+	var ml: Object = Engine.get_main_loop()
+	if ml == null or not ml.has_method("get_root_control"):
+		return _fail("screenshot: 主循环无 get_root_control（V9）")
+	var root_c = ml.get_root_control()
 	if root_c == null:
-		return _fail("screenshot: 根控件为空（V9）")
+		return _fail("screenshot: 根控件为空（V9，headless 无渲染预期失败）")
 	var img: Image = root_c.get_viewport().get_texture().get_image()
+	if img == null:
+		return _fail("screenshot: 取图失败（V9）")
 	var path := "user://gmws_screenshot.png"
 	var err := img.save_png(path)
-	if err != OK or img == null:
-		return _fail("screenshot: 取图失败 (err %d, V9)" % err)
+	if err != OK:
+		return _fail("screenshot: 存 PNG 失败 (err %d, V9)" % err)
 	var r := _ok("saved %s (%dx%d)" % [path, img.get_width(), img.get_height()])
 	if bool(a.get("inline", false)):
 		var bytes := FileAccess.get_file_as_bytes(path)
-		r["extra"] = [bytes.get_base64()]
+		r["extra"] = [Marshalls.raw_to_base64(bytes)]
 	return r

@@ -19,7 +19,7 @@ const DEFAULT_PORT := 8765
 var _server = null   # TCPServer (4.8+) 或 PacketPeerTCP (<=4.7)
 var _client = null   # StreamPeerTCP (4.8+) 或 PacketPeerTCP (<=4.7)
 var _rx := PackedByteArray()
-var _tools: GmwsTools
+var _tools = null  # GmwsTools 实例；动态调用避免 parse 期类名解析顺序问题（ADR-009）
 var _is_v48 := false
 var _started := false
 var _start_ms := 0
@@ -34,7 +34,7 @@ func start(port: int = DEFAULT_PORT) -> Error:
 	if _is_v48:
 		_server = ClassDB.instantiate("TCPServer")
 	else:
-		_server = PacketPeerTCP.new()
+		_server = ClassDB.instantiate("PacketPeerTCP")  # <=4.7 专用；4.8 不会执行到此
 	var err = _server.listen(port)
 	if int(err) != 0:
 		push_error("[gmws-mcp] listen(%d) failed: %s" % [port, str(err)])
@@ -101,7 +101,7 @@ func _pump_v48() -> void:
 
 func _pump_legacy() -> void:
 	if _server.get_available_connection_count() > 0:
-		var incoming := _server.get_available_connection()
+		var incoming = _server.get_available_connection()
 		if _client != null:
 			_close_client()
 		_client = incoming
@@ -113,7 +113,7 @@ func _pump_legacy() -> void:
 			_client = null
 			_rx = PackedByteArray()
 			return
-		var got := _client.get_data(_rx, 65536)
+		var got = _client.get_data(_rx, 65536)
 		if int(got) > 0:
 			_process_frames()
 
@@ -148,7 +148,7 @@ func _handle(msg: Dictionary) -> void:
 		"tools/list":
 			resp = {"jsonrpc": "2.0", "id": mid, "result": {"tools": _tools.schemas()}}
 		"tools/call":
-			var r := _tools.invoke(str(params.get("name", "")), params.get("arguments", {}))
+			var r = _tools.invoke(str(params.get("name", "")), params.get("arguments", {}))
 			if typeof(r) != TYPE_DICTIONARY:
 				r = {"ok": false, "error": "internal: bad tool result"}
 			if r.get("ok", false):
