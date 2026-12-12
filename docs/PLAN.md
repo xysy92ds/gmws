@@ -24,6 +24,7 @@
 - [x] `device/mcp-addon/`（plugin.cfg / plugin.gd / mcp_server.gd / tools.gd，API 版本守卫）
 - [x] `cloud/agent/`（mcp_client / llm / loop / main，纯标准库）
 - [x] `tests/`（帧协议 + client + E2E + schema 同步 + 实机清单生成）全绿 <1min
+- [x] `ci/godot_check.sh`：真实 Godot 4.8 headless（按架构自动下载）做 `--import` + 逐脚本 `--check-only`（M0 后补，ADR-010 实证基础）
 - [x] `examples/hello-world/` 参考项目
 - [x] `.github/workflows/ci.yml` + `ci/run_tests.sh`
 - [x] git 提交 M0
@@ -44,6 +45,7 @@
 | V10 | `project_open`（重启编辑器实例切项目） | 安卓上重启自身 | ☐ |
 | V11 | 单连接 MCP 客户端（dsh-go 或 python）长会话稳定 | 前台/后台策略杀进程 | ☐ |
 | V12 | GABE Gradle 导出（可选能力，二期） | JDK/SDK 组件在机 | ☐ |
+| V13 | 4.8 传输分支（TCPServer/StreamPeerTCP 数组返回语义）与 4.7 回退分支（ADR-010） | 双版本双跑 | ☐ |
 
 ## M1 任务清单
 

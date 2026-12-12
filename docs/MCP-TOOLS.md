@@ -9,6 +9,7 @@
 - 帧：4 字节**大端**长度前缀 + UTF-8 JSON 消息（JSON-RPC 2.0）。
 - 会话：单连接独占；新连接挤掉旧连接（ADR-004）。
 - MCP 方法：`initialize` → `tools/list` → `tools/call`（重复 `tools/call`）。
+- 引擎版本双分支（ADR-010）：4.8 用 `TCPServer`+`StreamPeerTCP`（`get_data(n)` 返回 `[err, bytes]` 数组）；≤4.7 回退 `PacketPeerTCP` 旧签名。设备侧运行时按 `ClassDB.class_exists("TCPServer")` 选择，帧协议对客户端不变。
 
 示例（帧体）：
 

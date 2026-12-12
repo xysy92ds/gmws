@@ -46,6 +46,8 @@
 **ADR-008 新工程放"编辑器工程同级目录"。** `project_new` 用 `ProjectSettings.globalize_path("res://")` 取工程根，在其父目录建同名工程。避免触碰 Android 应用私有目录权限边界；实机验证项 V3/V4 兜底。
 **ADR-009 GDScript 全部外部 API 调用加版本守卫（`has_method` / `ClassDB` 探测）+ 结果回显。** 移动端编辑器仍在官方标注的 experimental 阶段，任何 API 漂移先降级为"带说明的错误"而不是崩溃；验证结果回填 MCP-TOOLS.md。
 
+**ADR-010 Godot 4.8 网络 API 重写 → 版本自适应传输。** 4.8 起 `PacketPeerTCP` 被移除、TCP 服务端改为 `TCPServer`（`is_connection_available()` / `take_connection()` → `StreamPeerTCP`，`get_data(n)` 返回 `[err, PackedByteArray]` 数组，`put_data(bytes)`，无 `close()`，用 `disconnect_from_host()` 与 `get_status()` 判活）；`EditorInterface` 同期删掉 `get_editor_interface()`/`get_root_control()`/`play_editor()`（改用 `Engine.get_singleton("EditorInterface")`、`EditorMainLoop.get_root_control()`、仅留 `play_main_scene()`）。设备侧按 `ClassDB.class_exists("TCPServer")` 运行时双分支：4.8 走新 API、≤4.7 回退 `PacketPeerTCP`，两版本协议行为一致。已用真实 4.8 headless 编辑器逐 API 实证（`ci/godot_check.sh` + `.cache` 探针），4.7 分支待 M2 实机或双跑验证。
+
 ## 4. 协议摘要（详见 MCP-TOOLS.md）
 
 - 帧：`[4B 大端长度][UTF-8 JSON]`；JSON-RPC 2.0。
