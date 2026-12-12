@@ -32,11 +32,19 @@
 - 点桌面 **Godot** 图标 → 打开工程管理 → **新建**（或导入一个已有 `.godot` 工程）到一个目录，比如 `/sdcard/Download/DSH-Go/demo-project/`。
 - **记住这个工程目录路径**，下一步要把插件放进去。新建时语言选 GDScript（默认即可）。
 
-## 5. 把 GMWS 插件 5 个文件拷进工程（可让 dsh-go 帮拷）
+## 5. 装插件（推荐一键，幂等）
 
-- 把仓库 `device/mcp-addon/addons/gmws_mcp/` 里的 **5 个文件**拷到 `<工程目录>/addons/gmws_mcp/`：
-  `plugin.cfg` `plugin.gd` `mcp_server.gd` `tools.gd` `gmws_tools.json`
-- 在 dsh-go 里直接说：「把 GMWS 插件这 5 个文件拷到 <工程目录>/addons/gmws_mcp/，文件内容用仓库里的」，Agent 会帮你写进手机存储。
+**方式 A（一键，推荐）**：工程目录一条命令，自动复制插件 + 启用 + 开文件日志：
+
+```sh
+cd <仓库根>
+bin/gmws-install.sh /sdcard/Documents/我的创世神
+# 自动搜索工程（省参数）：bin/gmws-install.sh
+```
+
+跑完唯一要你做的就是**打开/重启编辑器进入该工程**，看到 `[gmws-mcp] listening on 127.0.0.1:8765` 即成功。以后换工程/更新插件重复跑同一条命令即可。
+
+**方式 B（手动，备选）**：把 `device/mcp-addon/addons/gmws_mcp/` 的 5 个文件拷到 `<工程目录>/addons/gmws_mcp/`，再在编辑器 `Project → Settings → General → Add-ons` 勾选。
 
 ## 6. 在编辑器里启用插件
 

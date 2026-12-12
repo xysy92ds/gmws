@@ -1,5 +1,7 @@
 # GMWS MCP 插件安装（设备侧）
 
+> **一键方式（推荐）**：`bin/gmws-install.sh <工程目录>` —— 自动复制插件、写 `[editor_plugins]`、开 file_logging，幂等可重复。以下为手动步骤（等价）。
+
 前置：手机已装 Godot 4.8 Android 编辑器（见 `../editor/`）。
 
 ## 步骤

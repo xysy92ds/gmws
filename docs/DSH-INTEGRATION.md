@@ -11,6 +11,18 @@ dsh-go 自带：对话界面、LLM 密钥管理、Agent 循环（工具调用）
    `python3 -m gmws_agent --host 127.0.0.1 "做一个会跳的小球"`（cloud/agent 纯标准库，无安装步骤）。
 3. **HTTP 薄桥（可选扩展）**：设备侧加 `GMWS_HTTP=1` 起一个 `http.server` 薄壳（POST /rpc 透传帧内容），让只能用 HTTP 的载体接进来。二期做，协议不变。
 
+## 载体独立性（不绑定 dsh）
+
+本仓库交付的是**协议 + 工具链**，对话载体可自由替换；dsh 只是当前默认载体之一：
+
+| 载体 | 需要什么 | 适用 |
+|---|---|---|
+| dsh-go（默认） | 手机装 dsh-go + 本仓库 | 手机全流程，零代码 |
+| 自研 App | 复用 MCP 协议（docs/MCP-TOOLS.md） | 二期 R1（docs/UI-SPEC.md） |
+| PC / CI / 网页 | `cloud/agent` 或任意 MCP 客户端连 `127.0.0.1`/手机 IP | 桌面开发、自动化测试 |
+
+插件安装也与载体无关：`bin/gmws-install.sh <工程>` 在手机和 PC 上都能跑（PC 上指向工程目录即可）。
+
 ## 边界声明
 
 - dsh-go 是**载体**，不属于本开源仓库。仓库交付工具链；dsh-go/自研 App/网页 三载体同协议，互不锁死（ADR-006）。
