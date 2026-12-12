@@ -10,10 +10,14 @@
 
 ## R2 断点调试（替代二期日志级调试）
 
+> 技术路径与端口/API 实证见 [RESEARCH-DEBUG-HOTRELOAD.md](RESEARCH-DEBUG-HOTRELOAD.md)：断点/单步/变量走编辑器内置 **DAP**（不用编辑器插件 API）。
+
 - 走 Godot 远程调试端口（6007–6009）：运行实例向编辑器回连；MCP 增 `breakpoint_set/clear`、`debug_continue/step`、`variables_at` 工具。
 - 风险：移动端远程调试支持度需实机验证（新 V 清单项）。
 
 ## R3 热重载与增量
+
+> 机制与边界见 [RESEARCH-DEBUG-HOTRELOAD.md](RESEARCH-DEBUG-HOTRELOAD.md)：Synchronize Script Changes + reload_open_files（4.7 已知不稳定），结构变更需重启。
 
 - 脚本改动后不重启游戏：编辑器"Reload" 机制 + 游戏内 `Engine.get_singleton` 注入；MCP 增 `script_reload` 工具。
 
