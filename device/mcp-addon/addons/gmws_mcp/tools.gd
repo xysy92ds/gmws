@@ -281,7 +281,14 @@ func _load_scene(ab: String) -> PackedScene:
 func _save_scene(root: Node, ab: String) -> int:
 	var out := PackedScene.new()
 	out.pack(root)
-	var err := ResourceSaver.save(out, ab)  # .tscn → 文本格式（V5）
+	# 原子写（M2 实机噪音修复）：先写同目录临时 .tscn，再原子重命名到目标，
+	# 避免编辑器后台扫描撞上半成品文件（曾出现 "res://xxx.tscn:1 Parse Error" 噪音）
+	var tmp := ab.get_basename() + ".gmws_tmp.tscn"
+	var err := ResourceSaver.save(out, tmp)
+	if err == OK:
+		err = DirAccess.rename_absolute(tmp, ab)
+		if err != OK and FileAccess.file_exists(tmp):
+			DirAccess.remove_absolute(tmp)
 	root.free()
 	return err
 

@@ -10,7 +10,7 @@
 | **M0 骨架**（本轮） | 仓库/文档/协议/设备侧插件/云侧 agent/mock+测试/CI/示例 | `ci/run_tests.sh` 全绿；git 提交；docs 齐套 | — |
 | **M1 设备就绪** | 编辑器 APK+GABE 安装、插件装入、手机内 127.0.0.1 联通 | 手机上 agent `initialize`/`tools/list` 通；`editor_status` 返回真实版本 | 用户手机装 APK |
 | **M2 实机验证** | 13 个工具逐一走查，勾选"实机验证清单" | 清单全 ✅（或标注豁免+原因）；E2E 全流程真实跑通一次 | M1 |
-| **M3 全流程演示** | 对话界面（dsh-go）说一句话 → 建项目→写码→搭场景→运行→读日志→回显 | 演示录屏 + 转写归档 `docs/demo-e2e.md` | M2 |
+| **M3 全流程演示** | 对话界面（dsh-go）说一句话 → 建项目→写码→搭场景→运行→读日志→回显 | ✅ 真机闭环（DEMO-RESULTS.md「M3 全流程演示」） | M2 ✅ |
 | **M4 开源发布** | LICENSE/CONTRIBUTING/CI(GitHub Actions)/v0.1.0 tag/发布说明 | 仓库可被第三方 10 分钟内复现 M1-M3 | M3 |
 | 二期 | 见 `docs/ROADMAP.md`（断点调试、热重载、自研 App UI、多设备 ADB） | — | M4 |
 

@@ -96,3 +96,19 @@ sleep 15 && PYTHONPATH=cloud/agent python3 .cache/e2e_client.py
 cd /root/workspace/godot-mobile-ai-workstation
 PYTHONPATH=cloud/agent python3 ci/m2_accept.py    # 编辑器在前台时运行
 ```
+
+## M3 全流程演示（2026-12-12，手机真机）
+
+一条链跑通（全部经 MCP，无人手动操作）：
+
+```
+run_project  → main scene started
+logs_tail    → [gmws] 我的创世神 主场景已启动
+               [demo] bounce #1
+               [demo] bounce #2
+screenshot   → saved user://gmws_screenshot.png (2266x1080)
+stop_project → game stopped via stop_playing_scene
+```
+
+演示内容：`main.gd` 改成自绘小球（`_draw` + 重力/反弹），弹跳时打印日志、更新 Label 计数。
+→ **建工程 → 写脚本 → 搭场景 → 运行 → 读日志 → 截图 → 停止** 全链路在 Android 真机闭环。
