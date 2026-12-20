@@ -1,6 +1,6 @@
 # GMWS — Godot 手机 AI 开发工作站
 
-用户只面对一个对话界面；AI Agent 通过 [MCP](https://modelcontextprotocol.io) 结构化接口，直接操作 **Android 手机上的 Godot 4.8 编辑器**，完成 建项目 → 写 GDScript → 搭场景 → 运行调试。主线零 ADB、零虚拟机、零 PC（Godot ≥4.8 用新网络 API，≤4.7 自动回退，见 ADR-010）。
+用户只面对一个对话界面；AI Agent 通过 [MCP](https://modelcontextprotocol.io) 结构化接口，直接操作 **Android 手机上的 Godot 4.8 编辑器**，完成 建项目 → 写 GDScript → 搭场景 → 运行调试 → **游戏画面/输入注入/运行时状态/性能验收**。主线零 ADB、零虚拟机、零 PC（Godot ≥4.8 用新网络 API，≤4.7 自动回退，见 ADR-010）。
 
 ```
  对话界面(dsh-go / 自研App / Web)
@@ -8,10 +8,11 @@
    云端或手机内 LLM（密钥）
         │  Agent 循环（tool calling）
         ▼
-   GMWS Agent ──TCP JSON-RPC(MCP 子集)──▶ GMWS MCP 插件（Godot 编辑器内）
+   GMWS Agent ──TCP JSON-RPC(MCP 子集)──▶ GMWS MCP 插件（Godot 编辑器内，:8765，多客户端）
         127.0.0.1:8765                        │ 编辑器 API：文件/场景/运行/日志/截图
+                                              │ ⇄ 代理 → 游戏内 GMWSRuntime autoload（:8766）
                                               ▼
-                              项目文件（手机存储）＋ 运行中的游戏
+                    项目文件（手机存储）＋ 运行中的游戏（截图/输入/状态/性能）
 ```
 
 ## 两种使用形式
@@ -41,9 +42,9 @@
 | `device/editor/` | 官方 Godot Android 编辑器 + GABE 下载脚本（URL 已验证） |
 | `device/mcp-addon/` | GMWS MCP 插件（GDScript，装进编辑器工程，起 TCP 服务） |
 | `cloud/agent/` | Agent 循环（纯 Python 标准库；OpenAI 兼容 LLM 接口，支持多 key 池） |
-| `schemas/gmws_tools.json` | **协议单一真相源**（20 个工具，CI 同步校验） |
+| `schemas/gmws_tools.json` | **协议单一真相源**（35 个工具，CI 同步校验） |
 | `tests/` | mock 编辑器 + E2E，不依赖真机，<1 分钟跑完 |
-| `docs/` | PLAN / ARCHITECTURE / MCP-TOOLS / DSH-INTEGRATION / ROADMAP / **M1-PHONE-SETUP** / **DEMO-RESULTS** / **RESEARCH-DEBUG-HOTRELOAD** |
+| `docs/` | PLAN / ARCHITECTURE / MCP-TOOLS / **RUNTIME-BRIDGE** / DSH-INTEGRATION / ROADMAP / M1-PHONE-SETUP / DEMO-RESULTS / RESEARCH-DEBUG-HOTRELOAD |
 | `examples/hello-world/` | `project_new` 应产出的参考项目 |
 | `ci/` | 测试、GDScript 质量门（真 Godot 4.8 headless）、M2 实机验收脚本 |
 

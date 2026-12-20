@@ -11,6 +11,10 @@ SCHEMA_NAMES = [
  "file_delete", "scene_remove_node",
  "scene_inspect", "file_list",
  "resource_create", "resource_set",
+ "run_status", "editor_reload", "file_write_batch", "project_sync",
+ "runtime_status", "runtime_screenshot", "runtime_perf", "runtime_tree",
+ "runtime_get", "runtime_set", "runtime_call", "runtime_eval",
+ "input_tap", "input_swipe", "input_key",
 ]
 
 

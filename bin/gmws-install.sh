@@ -20,7 +20,7 @@ fi
 DEST="$PROJ/addons/gmws_mcp"
 mkdir -p "$DEST"
 cp "$SRC"/*.gd "$SRC"/plugin.cfg "$SRC"/gmws_tools.json "$DEST"/
-echo "✓ 插件已复制 → $DEST（$(ls "$DEST" | wc -l) 个文件）"
+echo "✓ 插件已复制 → $DEST（$(ls "$DEST" | wc -l) 个文件，含 runtime.gd）"
 
 python3 - "$PROJ/project.godot" "$LOGGING" <<'PY'
 import re, sys
@@ -40,6 +40,15 @@ else:
     else:
         s = s.rstrip() + '\n\n[editor_plugins]\nenabled=PackedStringArray(%s)\n' % entry
     changed.append("editor_plugins")
+
+# autoload：GMWSRuntime（运行时调试桥，游戏内 127.0.0.1:8766）
+if "GMWSRuntime" not in s:
+    if "[autoload]" in s:
+        i = s.index("[autoload]") + len("[autoload]")
+        s = s[:i] + '\nGMWSRuntime="*res://addons/gmws_mcp/runtime.gd"' + s[i:]
+    else:
+        s = s.rstrip() + '\n\n[autoload]\nGMWSRuntime="*res://addons/gmws_mcp/runtime.gd"\n'
+    changed.append("autoload:GMWSRuntime")
 
 if logging and "file_logging/enable_file_logging" not in s:
     if "[debug]" in s:

@@ -27,6 +27,10 @@ TOOLS: list[dict] = [
         "scene_new", "scene_add_node", "scene_set_prop", "scene_connect_signal",
         "run_project", "stop_project", "logs_tail", "screenshot", "asset_import", "file_delete", "scene_remove_node",
         "scene_inspect", "file_list", "resource_create", "resource_set",
+        "run_status", "editor_reload", "file_write_batch", "project_sync",
+        "runtime_status", "runtime_screenshot", "runtime_perf", "runtime_tree",
+        "runtime_get", "runtime_set", "runtime_call", "runtime_eval",
+        "input_tap", "input_swipe", "input_key",
     ]
 ]
 
@@ -193,6 +197,54 @@ class MockGodot:
     def file_list(self, dir: str = "res://") -> str:
         files = self.projects.get(self.current or "", {})
         return "\n".join(sorted(files)) or "(空)"
+
+    def run_status(self) -> str:
+        return f"playing={self.running} run_id=r0 errors=0"
+
+    def editor_reload(self, set_auto_reload: bool = True) -> str:
+        return "reloaded: scan, rescan"
+
+    def file_write_batch(self, files: dict | None = None, create_dirs: bool = True) -> str:
+        files = files or {}
+        for k, v in files.items():
+            self.projects.setdefault(self.current or "", {})[k[6:] if k.startswith("res://") else k] = str(v)
+        return f"wrote {len(files)} files"
+
+    def project_sync(self, zip: str = "", preserve_addons: bool = True, exclude=None) -> str:
+        return f"synced 0 files (skipped 0, failed 0) · {zip}"
+
+    def runtime_status(self) -> str:
+        return "run=r0 pid=1 uptime=1.0s fps=60 scene=res://main.tscn (Node2D)"
+
+    def runtime_screenshot(self, path: str = "", crop=None, scale: float = 1.0, quality: int = 0, inline: bool = False) -> tuple[str, list[str]]:
+        return "saved /mock/shots/shot.png (100x100, 10 bytes)", (["b64"] if inline else [])
+
+    def runtime_perf(self) -> str:
+        return "fps avg=60 min=59 max=61"
+
+    def runtime_tree(self, max_depth: int = 5, max_nodes: int = 400) -> str:
+        return "Main [Node2D] path=/root/Main"
+
+    def runtime_get(self, path: str = "", property: str = "") -> str:
+        return "hp=10"
+
+    def runtime_set(self, path: str = "", property: str = "", value=None) -> str:
+        return f"set {path}.{property} = {value}"
+
+    def runtime_call(self, path: str = "", method: str = "", args=None) -> str:
+        return f"{path}.{method}() -> null"
+
+    def runtime_eval(self, expr: str = "", path: str = "", args=None) -> str:
+        return f"{expr} -> 42"
+
+    def input_tap(self, x: float = 0, y: float = 0, space: str = "logical", hold_ms: int = 60) -> str:
+        return f"tap dispatched at ({x},{y})"
+
+    def input_swipe(self, x1: float = 0, y1: float = 0, x2: float = 0, y2: float = 0, duration_ms: int = 300, steps: int = 10, space: str = "logical") -> str:
+        return "swipe dispatched"
+
+    def input_key(self, key: str = "", action: str = "", pressed: bool = False, hold_ms: int = 80) -> str:
+        return f"key {key or action} dispatched"
 
     def screenshot(self, inline: bool = False) -> tuple[str, list[str]]:
         extra = [PNG_1PX.decode("ascii")] if inline else []
